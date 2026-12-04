@@ -1,0 +1,6 @@
+[
+  {
+    "run": "sh",
+    "cmd": "read actor commit < answer.txt || exit 1\n[ \"$actor\" = act-priya ] || exit 1\nomnigraph commit changes \"$commit\" --target ./graph.omni --json 2>/dev/null | python3 -c '\nimport json, sys\nd = json.load(sys.stdin)\nok = d[\"cause\"][\"actor_id\"] == \"act-priya\" and any(\n    c[\"id\"] == \"bob\" and c[\"op\"] == \"update\" and c[\"before\"][\"properties\"][\"level\"] != c[\"after\"][\"properties\"][\"level\"]\n    for c in d[\"changes\"])\nsys.exit(0 if ok else 1)'\n"
+  }
+]

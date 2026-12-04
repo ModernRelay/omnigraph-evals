@@ -1,0 +1,25 @@
+[
+  {
+    "run": "query",
+    "file": "queries.gq",
+    "query": "not_senior",
+    "ordered": true,
+    "rows": [
+      [
+        "Bob"
+      ],
+      [
+        "Carol"
+      ],
+      [
+        "Erin"
+      ],
+      [
+        "Frank"
+      ],
+      [
+        "Grace"
+      ]
+    ]
+  }
+]

@@ -1,0 +1,28 @@
+[
+  {
+    "run": "sh",
+    "cmd": "omnigraph blob get node Team t-core logo --target ./graph.omni 2>/dev/null | sha256sum | grep -q '^948a8f460610ebbe1bd09c22d3206d245fd5984b649515fd1231b45328d884a1 '"
+  },
+  {
+    "run": "sh",
+    "cmd": "omnigraph schema show --target ./graph.omni 2>/dev/null | grep -qE '^[[:space:]]*logo: Blob\\?'"
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $t: Team } return { $t.slug, $t.name } }\n",
+    "rows": [
+      [
+        "t-core",
+        "Core"
+      ],
+      [
+        "t-web",
+        "Web"
+      ],
+      [
+        "t-data",
+        "Data"
+      ]
+    ]
+  }
+]

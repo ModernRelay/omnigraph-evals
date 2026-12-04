@@ -1,0 +1,25 @@
+[
+  {
+    "run": "query",
+    "file": "queries.gq",
+    "query": "project_hours",
+    "params": {
+      "project": "p-engine"
+    },
+    "ordered": true,
+    "rows": [
+      [
+        "Alice",
+        30
+      ],
+      [
+        "Bob",
+        20
+      ],
+      [
+        "Dan",
+        5
+      ]
+    ]
+  }
+]

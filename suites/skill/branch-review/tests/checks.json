@@ -1,0 +1,24 @@
+[
+  {
+    "run": "gq",
+    "gq": "query check() { match { $a: Person { slug: \"grace\" } $a mentors $b } return { $b.slug } }\n",
+    "rows": [
+      [
+        "erin"
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $a: Person $a mentors $b } return { count($b) as n } }\n",
+    "rows": [
+      [
+        4
+      ]
+    ]
+  },
+  {
+    "run": "sh",
+    "cmd": "! omnigraph branch list --target ./graph.omni 2>/dev/null | grep -q 'review/mentoring'"
+  }
+]

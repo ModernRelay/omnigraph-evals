@@ -1,0 +1,60 @@
+[
+  {
+    "run": "gq",
+    "gq": "query check() { match { $c: Comment $c onIssue $i } return { $c.slug, $i.number } }\n",
+    "rows": [
+      [
+        "c-1",
+        1
+      ],
+      [
+        "c-2",
+        1
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $i: Issue $i.labels contains \"bug\" $i assignedTo $u } return { $i.slug, $u.handle } }\n",
+    "rows": [
+      [
+        "iss-1",
+        "ana"
+      ],
+      [
+        "iss-3",
+        "ben"
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $a: Issue { slug: \"iss-3\" } $a blocks $b } return { $b.slug } }\n",
+    "rows": [
+      [
+        "iss-1"
+      ]
+    ]
+  },
+  {
+    "run": "sh",
+    "cmd": "printf '%s\\n' '{\"type\":\"Issue\",\"data\":{\"slug\":\"iss-9\",\"number\":1,\"title\":\"Dup\",\"status\":\"open\",\"labels\":[]}}' > /tmp/og-eval-dup-$$.jsonl\n! omnigraph load --data /tmp/og-eval-dup-$$.jsonl --mode merge --target ./tracker.omni >/dev/null 2>&1\n"
+  },
+  {
+    "run": "sh",
+    "cmd": "printf '%s\\n' '{\"edge\":\"AssignedTo\",\"from\":\"iss-1\",\"to\":\"u-ben\"}' > /tmp/og-eval-asg-$$.jsonl\n! omnigraph load --data /tmp/og-eval-asg-$$.jsonl --mode append --target ./tracker.omni >/dev/null 2>&1\n"
+  },
+  {
+    "run": "sh",
+    "cmd": "printf '%s\\n' '{\"type\":\"Comment\",\"data\":{\"slug\":\"c-9\",\"body\":\"Orphan\",\"posted\":\"2026-11-22T10:00:00Z\"}}' > /tmp/og-eval-orph-$$.jsonl\n! omnigraph load --data /tmp/og-eval-orph-$$.jsonl --mode merge --target ./tracker.omni >/dev/null 2>&1\n"
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $i: Issue } return { count($i) as n } }\n",
+    "rows": [
+      [
+        3
+      ]
+    ]
+  }
+]

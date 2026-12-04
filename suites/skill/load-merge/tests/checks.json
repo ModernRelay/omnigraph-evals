@@ -1,0 +1,40 @@
+[
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person } return { count($p) as n } }\n",
+    "rows": [
+      [
+        8
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person { slug: \"bob\" } } return { $p.level } }\n",
+    "rows": [
+      [
+        3
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() {\n    match { $p: Person { slug: \"ivan\" } $p memberOf $t $p $w:worksOn $j }\n    return { $t.slug, $j.slug, $w.hours }\n}\n",
+    "rows": [
+      [
+        "t-web",
+        "p-site",
+        15
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person $p $w:worksOn $j } return { count($w.hours) as n } }\n",
+    "rows": [
+      [
+        8
+      ]
+    ]
+  }
+]

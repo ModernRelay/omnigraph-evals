@@ -1,0 +1,22 @@
+[
+  {
+    "run": "query",
+    "file": "queries.gq",
+    "query": "team_hours",
+    "ordered": true,
+    "rows": [
+      [
+        "Web",
+        70
+      ],
+      [
+        "Core",
+        55
+      ],
+      [
+        "Data",
+        40
+      ]
+    ]
+  }
+]

@@ -1,0 +1,34 @@
+[
+  {
+    "run": "query",
+    "file": "queries.gq",
+    "query": "big_teams",
+    "params": {
+      "least": 3
+    },
+    "rows": [
+      [
+        "Core"
+      ]
+    ]
+  },
+  {
+    "run": "query",
+    "file": "queries.gq",
+    "query": "big_teams",
+    "params": {
+      "least": 2
+    },
+    "rows": [
+      [
+        "Core"
+      ],
+      [
+        "Web"
+      ],
+      [
+        "Data"
+      ]
+    ]
+  }
+]

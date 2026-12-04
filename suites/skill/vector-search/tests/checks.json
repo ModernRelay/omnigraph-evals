@@ -1,0 +1,77 @@
+[
+  {
+    "run": "query",
+    "file": "queries.gq",
+    "query": "similar_projects",
+    "params": {
+      "team": "t-web",
+      "v": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "ordered": true,
+    "rows": [
+      [
+        "p-viz"
+      ],
+      [
+        "p-site"
+      ]
+    ]
+  },
+  {
+    "run": "query",
+    "file": "queries.gq",
+    "query": "similar_projects",
+    "params": {
+      "team": "t-web",
+      "v": [
+        0.0,
+        1.0,
+        0.2,
+        0.0
+      ]
+    },
+    "ordered": true,
+    "rows": [
+      [
+        "p-site"
+      ],
+      [
+        "p-viz"
+      ]
+    ]
+  },
+  {
+    "run": "query",
+    "file": "queries.gq",
+    "query": "similar_projects",
+    "params": {
+      "team": "t-core",
+      "v": [
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    "rows": [
+      [
+        "p-engine"
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Project { slug: \"p-ingest\" } } return { $p.title, $p.description } }\n",
+    "rows": [
+      [
+        "Ingest pipeline",
+        "Stream product events into the warehouse."
+      ]
+    ]
+  }
+]

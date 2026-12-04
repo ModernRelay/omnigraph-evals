@@ -1,0 +1,18 @@
+[
+  {
+    "run": "query",
+    "file": "queries.gq",
+    "query": "find_projects",
+    "params": {
+      "q": "graph"
+    },
+    "rows": [
+      [
+        "p-engine"
+      ],
+      [
+        "p-viz"
+      ]
+    ]
+  }
+]

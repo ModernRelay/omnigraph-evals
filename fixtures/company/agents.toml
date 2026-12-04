@@ -1,0 +1,7 @@
+# What onboarding would fill into its agent-file templates for this graph
+# (references/onboarding.md, step 8), and the target name it registers.
+target = "company"
+holds = "our company's people, teams and projects"
+purpose = "The graph holds who is on which team, who works on which project and for how many hours, and who mentors whom."
+questions = "who is on a team, who works on a project, which teams are busiest, and who mentors whom"
+facts = "people, teams and projects"

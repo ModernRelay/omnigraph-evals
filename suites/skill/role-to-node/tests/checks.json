@@ -1,0 +1,49 @@
+[
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person $p hasRole $r } return { $p.slug, $r.slug } }\n",
+    "rows": [
+      [
+        "alice",
+        "engineer"
+      ],
+      [
+        "bob",
+        "engineer"
+      ],
+      [
+        "carol",
+        "designer"
+      ],
+      [
+        "dan",
+        "manager"
+      ],
+      [
+        "erin",
+        "engineer"
+      ],
+      [
+        "frank",
+        "engineer"
+      ],
+      [
+        "grace",
+        "engineer"
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $r: Role } return { count($r) as n } }\n",
+    "rows": [
+      [
+        3
+      ]
+    ]
+  },
+  {
+    "run": "sh",
+    "cmd": "s=$(omnigraph schema show --target ./graph.omni 2>/dev/null) && echo \"$s\" | grep -q '^node Person' && ! echo \"$s\" | awk '/^node Person/,/^}/' | grep -qE '^[[:space:]]*role:'"
+  }
+]

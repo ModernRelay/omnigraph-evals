@@ -1,0 +1,48 @@
+[
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person } return { $p.slug, $p.level } }\n",
+    "rows": [
+      [
+        "alice",
+        4
+      ],
+      [
+        "bob",
+        2
+      ],
+      [
+        "carol",
+        4
+      ],
+      [
+        "dan",
+        5
+      ],
+      [
+        "erin",
+        3
+      ],
+      [
+        "frank"
+      ],
+      [
+        "grace",
+        3
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person $p $w:worksOn $j } return { count($w.hours) as n } }\n",
+    "rows": [
+      [
+        7
+      ]
+    ]
+  },
+  {
+    "run": "sh",
+    "cmd": "omnigraph commit list --target ./graph.omni --json 2>/dev/null | grep -q '\"actor_id\": \"act-ci\"'"
+  }
+]

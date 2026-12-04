@@ -1,0 +1,32 @@
+[
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person { slug: \"ivy\" } $p memberOf $t } return { $p.name, $p.role, $p.joined, $t.slug } }\n",
+    "rows": [
+      [
+        "Ivy",
+        "researcher",
+        "2026-11-01",
+        "t-data"
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person { slug: \"ivy\" } $p.level is null } return { $p.slug } }\n",
+    "rows": [
+      [
+        "ivy"
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person } return { count($p) as n } }\n",
+    "rows": [
+      [
+        8
+      ]
+    ]
+  }
+]

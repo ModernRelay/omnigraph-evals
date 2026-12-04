@@ -1,0 +1,7 @@
+# What onboarding would fill into its agent-file templates for this graph
+# (references/onboarding.md, step 8), and the target name it registers.
+target = "ops"
+holds = "our delivery operations"
+purpose = "The graph holds who works on which engagement, for which client, and who leads each workstream."
+questions = "who is on an engagement now, who leads a workstream, which clients have live work, and who is most loaded"
+facts = "people, clients, engagements and workstreams"
