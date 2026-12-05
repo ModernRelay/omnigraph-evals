@@ -3,9 +3,15 @@
 # Build from the repository root: scripts/build-base.sh
 FROM ubuntu:24.04
 
+# What Harbor's Claude Code agent installs at setup (nodejs, npm, procps) and
+# Claude Code itself, in the image: installing them in every trial took minutes
+# and, eight trials at a time, passed Harbor's setup timeout.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl python3 \
+ && apt-get install -y --no-install-recommends ca-certificates curl python3 bash nodejs npm procps \
  && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL https://downloads.claude.ai/claude-code-releases/bootstrap.sh | bash -s -- latest \
+ && echo 'export PATH="$HOME/.local/bin:$PATH"' >> /root/.bashrc
+ENV PATH="/root/.local/bin:$PATH"
 
 # Each version in its own directory; `prepare` keeps the arm's and removes the rest.
 ARG OMNIGRAPH_VERSIONS="v0.17.1 v0.18.0"
