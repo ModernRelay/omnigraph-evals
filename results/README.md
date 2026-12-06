@@ -20,8 +20,9 @@ measures in `run.py` at the time it was kept.
 | `schema-opus` | Opus 5.5 | the simulated schema-guide pointers (`,schemaguide`) on the 7 schema tasks |
 | `tpl-opus` | Opus 5.5 | onboarding's agent files, today's against ModernRelay/omnigraph#1677's, as the project `AGENTS.md` and the global `CLAUDE.md` |
 | `tpl-schema-opus` | Opus 5.5 | the same project files on the 7 schema tasks |
+| `cli-help-harbor` | Opus 5.5 | `cli-opus` again, on Harbor (`arms/cli-help.yaml`): CLI 0.18.0, Claude Code 2.1.337, Linux containers |
 
-These eleven ran on the harness that preceded this repository
+All but `cli-help-harbor` ran on the harness that preceded this repository
 (`tools/skill-eval/run.py` in ModernRelay/omnigraph#1627, on macOS with
 `sandbox-exec`, CLI 0.17.1, Claude Code 2.1.325). Their records have the same
 shape, so `analyze report` reads them; their arms' options are named as that
