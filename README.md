@@ -71,6 +71,6 @@ skill's `references/schema-design.md` before writing a schema.
 A task is a Harbor task folder. Its Dockerfile starts `FROM
 omnigraph-evals-base:latest` and sets `EVAL_FIXTURE`; `tests/test.sh` runs
 `eval-prepare` and `eval-check`, which runs `tests/checks.json` (`query`, `gq`
-or `sh` checks) and writes `pass` and one reward per check. Every reference
+or `sh` checks) and writes Harbor's one `reward` (1 when every check holds), with each check's outcome in `details.json`. Every reference
 solution must pass and no check may pass on an untouched workspace: run the
 `oracle` and `nop` agents above.

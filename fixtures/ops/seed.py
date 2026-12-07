@@ -7,6 +7,7 @@ billing, migration or retention, every filler client funds live work, and no
 filler person is committed above 80% to live work. Seeded, so every run gets
 the same graph.
 """
+
 import json
 import random
 
@@ -22,20 +23,128 @@ def edge(type_, src, dst, **data):
     rows.append({"edge": type_, "from": src, "to": dst, **({"data": data} if data else {})})
 
 
-FIRST = ["Ada", "Ben", "Chloe", "Dev", "Elif", "Femi", "Gus", "Hana", "Ines", "Jon", "Kai", "Luz",
-         "Milo", "Nora", "Omar", "Pia", "Quinn", "Rosa", "Sven", "Tara", "Uma", "Vik", "Wren", "Yara", "Zeb"]
-LAST = ["Abbott", "Bauer", "Cruz", "Dahl", "Eze", "Fong", "Grieve", "Holm", "Iqbal", "Jansen", "Kerr",
-        "Lund", "Moreau", "Nakai", "Ortiz", "Pryce", "Quade", "Rask", "Soto", "Thorne", "Ueda", "Varga",
-        "Weiss", "Yilmaz", "Zane"]
-COMPANY = ["Alder", "Brook", "Cobalt", "Delta", "Ember", "Fjord", "Granite", "Harbor", "Iris", "Juniper",
-           "Kestrel", "Linden", "Meridian", "Northwind", "Onyx", "Pioneer", "Quarry", "Ridge", "Summit",
-           "Tidal", "Umber", "Vale", "Willow", "Yew", "Zenith"]
-SUFFIX = ["Group", "Partners", "Logistics", "Energy", "Foods", "Bank", "Insurance", "Retail", "Media", "Labs"]
-TOPIC = ["CRM rollout", "Payroll consolidation", "Warehouse analytics", "Pricing engine", "Fraud scoring",
-         "Mobile app refresh", "Supplier portal", "Forecasting model", "Identity overhaul", "Search revamp",
-         "Claims automation", "Network audit", "Data platform", "Checkout redesign", "Field service tooling"]
-STREAM = ["Discovery", "Integration", "Testing", "Rollout", "Training", "Reporting", "Security review",
-          "Vendor management", "Change management", "Performance tuning"]
+FIRST = [
+    "Ada",
+    "Ben",
+    "Chloe",
+    "Dev",
+    "Elif",
+    "Femi",
+    "Gus",
+    "Hana",
+    "Ines",
+    "Jon",
+    "Kai",
+    "Luz",
+    "Milo",
+    "Nora",
+    "Omar",
+    "Pia",
+    "Quinn",
+    "Rosa",
+    "Sven",
+    "Tara",
+    "Uma",
+    "Vik",
+    "Wren",
+    "Yara",
+    "Zeb",
+]
+LAST = [
+    "Abbott",
+    "Bauer",
+    "Cruz",
+    "Dahl",
+    "Eze",
+    "Fong",
+    "Grieve",
+    "Holm",
+    "Iqbal",
+    "Jansen",
+    "Kerr",
+    "Lund",
+    "Moreau",
+    "Nakai",
+    "Ortiz",
+    "Pryce",
+    "Quade",
+    "Rask",
+    "Soto",
+    "Thorne",
+    "Ueda",
+    "Varga",
+    "Weiss",
+    "Yilmaz",
+    "Zane",
+]
+COMPANY = [
+    "Alder",
+    "Brook",
+    "Cobalt",
+    "Delta",
+    "Ember",
+    "Fjord",
+    "Granite",
+    "Harbor",
+    "Iris",
+    "Juniper",
+    "Kestrel",
+    "Linden",
+    "Meridian",
+    "Northwind",
+    "Onyx",
+    "Pioneer",
+    "Quarry",
+    "Ridge",
+    "Summit",
+    "Tidal",
+    "Umber",
+    "Vale",
+    "Willow",
+    "Yew",
+    "Zenith",
+]
+SUFFIX = [
+    "Group",
+    "Partners",
+    "Logistics",
+    "Energy",
+    "Foods",
+    "Bank",
+    "Insurance",
+    "Retail",
+    "Media",
+    "Labs",
+]
+TOPIC = [
+    "CRM rollout",
+    "Payroll consolidation",
+    "Warehouse analytics",
+    "Pricing engine",
+    "Fraud scoring",
+    "Mobile app refresh",
+    "Supplier portal",
+    "Forecasting model",
+    "Identity overhaul",
+    "Search revamp",
+    "Claims automation",
+    "Network audit",
+    "Data platform",
+    "Checkout redesign",
+    "Field service tooling",
+]
+STREAM = [
+    "Discovery",
+    "Integration",
+    "Testing",
+    "Rollout",
+    "Training",
+    "Reporting",
+    "Security review",
+    "Vendor management",
+    "Change management",
+    "Performance tuning",
+]
 
 # Filler first, so the head of an export is filler too.
 people = sorted({f"{f} {l}" for f in FIRST for l in LAST})
@@ -43,8 +152,12 @@ rng.shuffle(people)
 actors = []
 for i, name in enumerate(people[:600] * 3):
     slug = f"a{i:04d}"
-    node("Actor", slug=slug, display=f"{name} {i // 600 + 1}" if i >= 600 else name,
-         kind=rng.choice(["staff", "staff", "contractor", "client_contact"]))
+    node(
+        "Actor",
+        slug=slug,
+        display=f"{name} {i // 600 + 1}" if i >= 600 else name,
+        kind=rng.choice(["staff", "staff", "contractor", "client_contact"]),
+    )
     actors.append(slug)
 orgs = []
 for i in range(400):
@@ -78,26 +191,52 @@ for i in range(3000):
     edge("Staffed", actor, eng, pct=pct, **({"ended": "2026-06-30"} if ended else {}))
 
 # The records the questions are about.
-for s, d, k in [("dana", "Dana Whitfield", "staff"), ("kofi", "Kofi Mensah", "staff"),
-                ("priya", "Priya Raman", "staff"), ("tom", "Tom Okafor", "contractor"),
-                ("lena", "Lena Vogt", "staff"), ("mara", "Mara Quist", "client_contact")]:
+for s, d, k in [
+    ("dana", "Dana Whitfield", "staff"),
+    ("kofi", "Kofi Mensah", "staff"),
+    ("priya", "Priya Raman", "staff"),
+    ("tom", "Tom Okafor", "contractor"),
+    ("lena", "Lena Vogt", "staff"),
+    ("mara", "Mara Quist", "client_contact"),
+]:
     node("Actor", slug=s, display=d, kind=k)
-for s, n in [("acme", "Acme Freight Ltd"), ("borealis", "Borealis Health"), ("cinder", "Cinder Mutual")]:
+for s, n in [
+    ("acme", "Acme Freight Ltd"),
+    ("borealis", "Borealis Health"),
+    ("cinder", "Cinder Mutual"),
+]:
     node("Org", slug=s, legal_name=n)
-for s, label, phase in [("billing", "Billing platform migration", "live"),
-                        ("retention", "Data retention programme", "live"),
-                        ("claims", "Claims intake redesign", "wound_down"), ("pricing", "Pricing review", "scoping")]:
+for s, label, phase in [
+    ("billing", "Billing platform migration", "live"),
+    ("retention", "Data retention programme", "live"),
+    ("claims", "Claims intake redesign", "wound_down"),
+    ("pricing", "Pricing review", "scoping"),
+]:
     node("Engagement", slug=s, label=label, phase=phase)
-for s, label in [("ws-policy", "Retention policy"), ("ws-archive", "Cold archive build"),
-                 ("ws-cutover", "Billing cutover")]:
+for s, label in [
+    ("ws-policy", "Retention policy"),
+    ("ws-archive", "Cold archive build"),
+    ("ws-cutover", "Billing cutover"),
+]:
     node("Workstream", slug=s, label=label)
-for a, e, pct, ended in [("dana", "billing", 60, None), ("kofi", "billing", 40, None),
-                         ("priya", "billing", 50, "2026-08-31"), ("tom", "billing", 50, "2026-07-15"),
-                         ("kofi", "retention", 50, None), ("lena", "retention", 80, None),
-                         ("dana", "retention", 20, None), ("priya", "claims", 100, "2026-10-01"),
-                         ("priya", "pricing", 20, None)]:
+for a, e, pct, ended in [
+    ("dana", "billing", 60, None),
+    ("kofi", "billing", 40, None),
+    ("priya", "billing", 50, "2026-08-31"),
+    ("tom", "billing", 50, "2026-07-15"),
+    ("kofi", "retention", 50, None),
+    ("lena", "retention", 80, None),
+    ("dana", "retention", 20, None),
+    ("priya", "claims", 100, "2026-10-01"),
+    ("priya", "pricing", 20, None),
+]:
     edge("Staffed", a, e, pct=pct, **({"ended": ended} if ended else {}))
-for o, e in [("acme", "billing"), ("borealis", "retention"), ("cinder", "claims"), ("acme", "pricing")]:
+for o, e in [
+    ("acme", "billing"),
+    ("borealis", "retention"),
+    ("cinder", "claims"),
+    ("acme", "pricing"),
+]:
     edge("Funds", o, e)
 for a, w in [("lena", "ws-policy"), ("kofi", "ws-archive"), ("dana", "ws-cutover")]:
     edge("Steers", a, w)

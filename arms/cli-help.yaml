@@ -2,6 +2,7 @@
 # whole graphs, with and without onboarding's project AGENTS.md?
 # Reproduces results/cli-opus (ModernRelay/omnigraph#1676). The help and the
 # export note are simulated in the arm's wrapper (images/base/eval).
+schema_version: 2
 job_name: cli-help
 n_samples: 5
 n_concurrent_trials: 8

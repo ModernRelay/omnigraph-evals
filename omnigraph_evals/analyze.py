@@ -916,7 +916,11 @@ def trial_record(trial):
     transcript = transcript_file.read_text(errors="replace") if transcript_file.is_file() else ""
     task_path = (config.get("task") or {}).get("path") or ""
     stats = analyse(transcript, WORK, fixture=task_fixture(task_path) != "none")
-    checks = [k for k in rewards if k.startswith("check_")]
+    details_file = trial / "verifier" / "details.json"
+    details = json.loads(details_file.read_text()) if details_file.is_file() else []
+    checks = [d["ok"] for d in details if isinstance(d, dict)]
+    if not checks:  # jobs run before reward.json held one reward
+        checks = [bool(v) for k, v in rewards.items() if k.startswith("check_")]
     timed_out = "Timeout" in exception
     record = {
         "run": trial.name,
@@ -924,8 +928,9 @@ def trial_record(trial):
         "arm": agent.get("name") or "agent",
         "arm_options": kwargs.get("arm"),
         "model": agent.get("model_name"),
-        "pass": bool(rewards.get("pass")) and passed(0, timed_out, stats["max_turns_hit"]),
-        "checks_passed": sum(int(rewards[k]) for k in checks),
+        "pass": bool(rewards.get("reward", rewards.get("pass")))
+        and passed(0, timed_out, stats["max_turns_hit"]),
+        "checks_passed": sum(checks),
         "checks": len(checks),
         "timed_out": timed_out,
         "harness_error": exception if exception and not timed_out else None,
