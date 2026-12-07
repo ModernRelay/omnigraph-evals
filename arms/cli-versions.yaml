@@ -1,0 +1,17 @@
+# The same tasks against two released CLI versions, built-in skill and all:
+# what an upgrade changes for an agent. Add versions to the base image with
+# scripts/build-base.sh --build-arg OMNIGRAPH_VERSIONS="...".
+job_name: cli-versions
+n_samples: 5
+n_concurrent_trials: 8
+datasets:
+  - path: suites/skill
+agents:
+  - name: v0.17.1
+    import_path: omnigraph_evals.agent:OmnigraphClaudeCode
+    model_name: anthropic/claude-opus-5-5
+    kwargs: {max_turns: 40, disable_web_search: true, arm: {omnigraph: v0.17.1, skill: builtin}}
+  - name: v0.18.0
+    import_path: omnigraph_evals.agent:OmnigraphClaudeCode
+    model_name: anthropic/claude-opus-5-5
+    kwargs: {max_turns: 40, disable_web_search: true, arm: {omnigraph: v0.18.0, skill: builtin}}

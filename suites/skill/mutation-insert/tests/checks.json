@@ -1,0 +1,28 @@
+[
+  {
+    "run": "gq",
+    "gq": "query check() {\n    match { $p: Person { slug: \"hana\" } $p memberOf $t }\n    return { $p.name, $p.role, $p.level, $p.joined, $t.slug }\n}\n",
+    "rows": [
+      [
+        "Hana",
+        "engineer",
+        1,
+        "2026-11-25",
+        "t-data"
+      ]
+    ]
+  },
+  {
+    "run": "sh",
+    "cmd": "omnigraph lint --query mutations.gq --target ./graph.omni >/dev/null"
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person } return { count($p) as n } }\n",
+    "rows": [
+      [
+        8
+      ]
+    ]
+  }
+]

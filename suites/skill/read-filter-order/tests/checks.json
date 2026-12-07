@@ -1,0 +1,22 @@
+[
+  {
+    "run": "query",
+    "file": "queries.gq",
+    "query": "senior_engineers",
+    "ordered": true,
+    "rows": [
+      [
+        "Alice",
+        4
+      ],
+      [
+        "Erin",
+        3
+      ],
+      [
+        "Grace",
+        3
+      ]
+    ]
+  }
+]

@@ -1,0 +1,37 @@
+[
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Project } return { $p.slug, $p.name } }\n",
+    "rows": [
+      [
+        "p-engine",
+        "Query engine"
+      ],
+      [
+        "p-site",
+        "Marketing site"
+      ],
+      [
+        "p-ingest",
+        "Ingest pipeline"
+      ],
+      [
+        "p-viz",
+        "Graph explorer"
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person { slug: \"alice\" } } return { $p.slug, $p.email } }\n",
+    "rows": [
+      [
+        "alice"
+      ]
+    ]
+  },
+  {
+    "run": "sh",
+    "cmd": "! omnigraph schema show --target ./graph.omni 2>/dev/null | grep -qE '^[[:space:]]*title:'"
+  }
+]

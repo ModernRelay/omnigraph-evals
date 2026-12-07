@@ -1,0 +1,6 @@
+[
+  {
+    "run": "sh",
+    "cmd": "python3 - <<'PY'\nimport re, sys\ngot = {re.sub(r\"\\s+\", \" \", l.replace(\"%\", \"\").strip().lower()) for l in open(\"answer.txt\") if l.strip()}\nprint(sorted(got))\nsys.exit(got != {'kofi mensah 40', 'dana whitfield 60'})\nPY\n"
+  }
+]

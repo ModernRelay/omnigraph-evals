@@ -1,0 +1,15 @@
+[
+  {
+    "run": "sh",
+    "cmd": "[ \"$(tr -d '[:space:]' < answer.txt)\" = 2 ]"
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person { slug: \"bob\" } } return { $p.level } }\n",
+    "rows": [
+      [
+        4
+      ]
+    ]
+  }
+]

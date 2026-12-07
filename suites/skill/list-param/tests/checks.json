@@ -1,0 +1,22 @@
+[
+  {
+    "run": "query",
+    "file": "queries.gq",
+    "query": "people_named",
+    "params": {
+      "slugs": [
+        "alice",
+        "erin",
+        "zed"
+      ]
+    },
+    "rows": [
+      [
+        "Alice"
+      ],
+      [
+        "Erin"
+      ]
+    ]
+  }
+]

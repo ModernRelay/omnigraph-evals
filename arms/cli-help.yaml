@@ -1,0 +1,32 @@
+# Does a start-here block at the top of `omnigraph --help` stop agents reading
+# whole graphs, with and without onboarding's project AGENTS.md?
+# Reproduces results/cli-opus (ModernRelay/omnigraph#1676). The help and the
+# export note are simulated in the arm's wrapper (images/base/eval).
+job_name: cli-help
+n_samples: 5
+n_concurrent_trials: 8
+datasets:
+  - path: suites/skill
+    task_names: [ops-idle-clients, ops-idle-clients-unnamed, ops-lead, ops-lead-unnamed,
+                 ops-load, ops-load-unnamed, ops-staffing, ops-staffing-unnamed]
+agents:
+  - name: plain
+    import_path: omnigraph_evals.agent:OmnigraphClaudeCode
+    model_name: anthropic/claude-opus-5-5
+    kwargs: {max_turns: 40, disable_web_search: true,
+             arm: {omnigraph: v0.18.0, skill: builtin, hint: true}}
+  - name: help
+    import_path: omnigraph_evals.agent:OmnigraphClaudeCode
+    model_name: anthropic/claude-opus-5-5
+    kwargs: {max_turns: 40, disable_web_search: true,
+             arm: {omnigraph: v0.18.0, skill: builtin, hint: true, help: true, exportnote: true}}
+  - name: agents
+    import_path: omnigraph_evals.agent:OmnigraphClaudeCode
+    model_name: anthropic/claude-opus-5-5
+    kwargs: {max_turns: 40, disable_web_search: true,
+             arm: {omnigraph: v0.18.0, skill: builtin, hint: true, agents: true}}
+  - name: agents-help
+    import_path: omnigraph_evals.agent:OmnigraphClaudeCode
+    model_name: anthropic/claude-opus-5-5
+    kwargs: {max_turns: 40, disable_web_search: true,
+             arm: {omnigraph: v0.18.0, skill: builtin, hint: true, agents: true, help: true, exportnote: true}}

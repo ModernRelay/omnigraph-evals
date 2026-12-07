@@ -1,0 +1,20 @@
+[
+  {
+    "run": "query",
+    "file": "queries.gq",
+    "query": "cross_team_work",
+    "ordered": true,
+    "rows": [
+      [
+        "Grace",
+        "Query engine",
+        8
+      ],
+      [
+        "Frank",
+        "Ingest pipeline",
+        6
+      ]
+    ]
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "run": "query",
+    "file": "queries.gq",
+    "query": "idle_people",
+    "rows": [
+      [
+        "Grace"
+      ]
+    ]
+  }
+]

@@ -1,0 +1,86 @@
+[
+  {
+    "run": "gq",
+    "gq": "query check() { match { $b: Book } return { count($b) as n } }\n",
+    "rows": [
+      [
+        5
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() {\n    match { $b: Book { genre: \"science-fiction\" } $b.year > 1970 }\n    return { $b.title }\n}\n",
+    "rows": [
+      [
+        "Exhalation"
+      ],
+      [
+        "The Dispossessed"
+      ],
+      [
+        "The Lathe of Heaven"
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $a: Author { slug: \"le-guin\" } $a wrote $b } return { $b.slug } }\n",
+    "rows": [
+      [
+        "dispossessed"
+      ],
+      [
+        "earthsea"
+      ],
+      [
+        "lathe"
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $b: Book $b.tags contains \"magic\" } return { $b.slug } }\n",
+    "rows": [
+      [
+        "earthsea"
+      ],
+      [
+        "fifth-season"
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $b: Book $b.rating is null } return { $b.slug } }\n",
+    "rows": [
+      [
+        "earthsea"
+      ],
+      [
+        "lathe"
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $a: Author $a $w:wrote $b $w.primary = true } return { count($b) as n } }\n",
+    "rows": [
+      [
+        5
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $a: Author { slug: \"le-guin\" } $a influenced $b } return { $b.slug } }\n",
+    "rows": [
+      [
+        "chiang"
+      ],
+      [
+        "jemisin"
+      ]
+    ]
+  }
+]

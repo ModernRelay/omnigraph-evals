@@ -1,0 +1,30 @@
+[
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person { slug: \"bob\" } $p memberOf $t } return { $t.slug } }\n",
+    "rows": [
+      [
+        "t-web"
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person $p memberOf $t } return { count($t) as n } }\n",
+    "rows": [
+      [
+        7
+      ]
+    ]
+  },
+  {
+    "run": "gq",
+    "gq": "query check() { match { $p: Person { slug: \"bob\" } } return { $p.name, $p.level } }\n",
+    "rows": [
+      [
+        "Bob",
+        2
+      ]
+    ]
+  }
+]
