@@ -9,7 +9,11 @@ FROM ubuntu:24.04
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl python3 bash nodejs npm procps \
  && rm -rf /var/lib/apt/lists/*
-RUN curl -fsSL https://downloads.claude.ai/claude-code-releases/bootstrap.sh | bash -s -- latest \
+# Pinned, so two runs of one arm test the same agent; the agent's `version`
+# option installs another at trial time. Bump it in its own change, with a run.
+ARG CLAUDE_CODE_VERSION=2.1.337
+RUN curl -fsSL https://downloads.claude.ai/claude-code-releases/bootstrap.sh | bash -s -- "$CLAUDE_CODE_VERSION" \
+ && /root/.local/bin/claude --version | grep -qF "$CLAUDE_CODE_VERSION" \
  && echo 'export PATH="$HOME/.local/bin:$PATH"' >> /root/.bashrc
 ENV PATH="/root/.local/bin:$PATH"
 

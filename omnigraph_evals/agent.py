@@ -18,7 +18,10 @@ It is the `arm` keyword of an agent entry in a job file:
 - `agents`, `global`: onboarding's project and global agent files, cut from the
   arm's own onboarding guide; `installed`: the skill installed for Claude Code.
 
-The container's `eval-prepare` does the work (images/base/eval).
+The container's `eval-prepare` does the work (images/base/eval), in
+`configure()`, which Harbor runs on every trial; `install()` is skipped with
+`skip_install`. Harbor groups its statistics by the agent's name, so the name
+says the arm: `claude-code[v0.18.0,builtin,help,hint]`.
 """
 
 import json
@@ -36,8 +39,21 @@ class OmnigraphOptions(ClaudeCodeOptions):
 class OmnigraphClaudeCode(ClaudeCode):
     options_model = OmnigraphOptions
 
-    async def install(self, environment) -> None:
-        await super().install(environment)
+    def arm_label(self) -> str:
+        """The arm in a few words: CLI, skill, then the options it turns on."""
+        arm = self.options.arm
+        words = [
+            Path(str(arm.get("omnigraph") or "default")).name,
+            Path(str(arm.get("skill") or "builtin")).name,
+        ]
+        words += sorted(k for k, v in arm.items() if k not in ("omnigraph", "skill") and v)
+        return f"{self.name()}[{','.join(words)}]"
+
+    def to_agent_info(self):
+        return super().to_agent_info().model_copy(update={"name": self.arm_label()})
+
+    async def configure(self, environment) -> None:
+        await super().configure(environment)
         arm = dict(self.options.arm)
         skill = arm.get("skill", "builtin")
         if skill not in ("none", "builtin"):

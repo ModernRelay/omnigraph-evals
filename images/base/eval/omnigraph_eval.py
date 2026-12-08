@@ -408,16 +408,16 @@ def run_check(check):
 
 
 def check():
-    """Every check of the task, with the real CLI: reward.json holds `pass` (all
-    checks hold) and one 0/1 per check; details.json says why one failed."""
+    """Every check of the task, with the real CLI. reward.json holds Harbor's one
+    reward, 1 when every check holds, so Harbor's mean, pass@k and regrade read
+    it; details.json holds each check's outcome and why it failed."""
     checks = json.loads(Path("/tests/checks.json").read_text())
     results = [run_check(c) for c in checks]
-    rewards = {"pass": int(all(ok for ok, _ in results))}
-    rewards.update({f"check_{i + 1}": int(ok) for i, (ok, _) in enumerate(results)})
     out = Path("/logs/verifier")
     out.mkdir(parents=True, exist_ok=True)
-    (out / "reward.json").write_text(json.dumps(rewards))
-    (out / "details.json").write_text(json.dumps([d for _, d in results], indent=1))
+    (out / "reward.json").write_text(json.dumps({"reward": int(all(ok for ok, _ in results))}))
+    details = [{"ok": ok, "why": why} for ok, why in results]
+    (out / "details.json").write_text(json.dumps(details, indent=1))
 
 
 if __name__ == "__main__":
