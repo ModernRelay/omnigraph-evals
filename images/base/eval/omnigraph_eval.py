@@ -109,7 +109,6 @@ START_HELP = """Answer a question from a graph:
   omnigraph schema show --target <graph>     the types, properties and edges
   omnigraph query --target <graph> -e '...'  select, count and order what you need
   omnigraph skill show                       the guide to the query language and commands
-Query rather than export: export copies the whole graph, which can hold millions of records.
 """
 
 
