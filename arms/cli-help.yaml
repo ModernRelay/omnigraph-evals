@@ -1,7 +1,8 @@
 # Does a start-here block at the top of `omnigraph --help` stop agents reading
 # whole graphs, with and without onboarding's project AGENTS.md?
-# Reproduces results/cli-opus (ModernRelay/omnigraph#1676). The help and the
-# export note are simulated in the arm's wrapper (images/base/eval).
+# The help block is the one ModernRelay/omnigraph#1676 shipped; results/cli-opus
+# ran it with a fourth line, "Query rather than export…", cut before release.
+# The help and the export note are simulated in the arm's wrapper (images/base/eval).
 schema_version: 2
 job_name: cli-help
 n_samples: 5
