@@ -18,7 +18,9 @@ RUN curl -fsSL https://downloads.claude.ai/claude-code-releases/bootstrap.sh | b
 ENV PATH="/root/.local/bin:$PATH"
 
 # Each version in its own directory; `prepare` keeps the arm's and removes the rest.
-ARG OMNIGRAPH_VERSIONS="v0.17.1 v0.18.0"
+# Keep pinned experiment versions available alongside the unpinned default.
+ARG DEFAULT_VERSION=v0.18.1
+ARG OMNIGRAPH_VERSIONS="v0.17.1 v0.18.0 $DEFAULT_VERSION"
 RUN set -eu; arch="$(uname -m | sed 's/aarch64/arm64/')"; \
     for v in $OMNIGRAPH_VERSIONS; do \
       mkdir -p "/opt/omnigraph/$v"; \
@@ -28,8 +30,6 @@ RUN set -eu; arch="$(uname -m | sed 's/aarch64/arm64/')"; \
       tar -xzf /tmp/og.tar.gz -C "/opt/omnigraph/$v" omnigraph omnigraph-server; \
       rm /tmp/og.tar.gz; \
     done
-# The version an arm gets when it names none.
-ARG DEFAULT_VERSION=v0.18.0
 ENV OMNIGRAPH_VERSION=$DEFAULT_VERSION
 
 COPY fixtures /opt/eval/fixtures

@@ -26,8 +26,9 @@ the questions do not use).
 
 ## Run
 
-Needs Docker, [uv](https://docs.astral.sh/uv/), and `CLAUDE_CODE_OAUTH_TOKEN`
-or `ANTHROPIC_API_KEY` in the environment.
+The local `oracle` and `nop` checks need Docker and [uv](https://docs.astral.sh/uv/).
+Claude Code experiments also need `CLAUDE_CODE_OAUTH_TOKEN` or
+`ANTHROPIC_API_KEY` in the environment.
 
 ```bash
 uv sync
@@ -46,11 +47,16 @@ works with; `eval-prepare` sets it up inside the trial before the agent starts:
 
 | key | values |
 |---|---|
-| `omnigraph` | a release installed in the base image (`v0.18.0`), or a host directory with Linux `omnigraph` and `omnigraph-server` builds (a branch) |
+| `omnigraph` | a release installed in the base image (default `v0.18.1`), or a host directory with Linux `omnigraph` and `omnigraph-server` builds (a branch) |
 | `skill` | `none` (refused; the binary's copy blanked), `builtin`, or a host directory holding a skill |
 | `hint`, `help`, `exportnote`, `schemaguide` | simulated CLI changes: an error hint naming the skill, a start-here block in `--help`, a note on `export`, schema-guide pointers |
 | `agents`, `global` | onboarding's project `AGENTS.md` and global `CLAUDE.md`, cut from the arm's own onboarding guide and filled with the fixture's `agents.toml` |
 | `installed` | the skill installed where Claude Code loads skills |
+
+The default applies to `oracle`, `nop` and arms that omit `omnigraph`.
+The CLI comparison still runs `v0.17.1` against `v0.18.0`. The help experiment
+uses `v0.18.0` so only the selected arms show a start-here block in `--help`.
+The `v0.18.1` CLI includes that block by default.
 
 Arms of one job run in the same rounds, so they share the time, API load and
 machine: compare arms within a job.
