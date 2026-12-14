@@ -11,6 +11,7 @@ query client_team($client: String) {
         $e.phase = "live"
         $a $s:staffed $e
         $s.ended is null
+        $a.kind != "client_contact"
     }
     return { $a.display, sum($s.pct) as share }
 }
