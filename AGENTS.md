@@ -17,7 +17,9 @@ layout, how to run, what arms and reports mean.
 - **One source for each fact.** Wrapper texts, onboarding templates and skill
   files come from the arm's own CLI and skill (images/base/eval); do not copy
   them into tasks. Rules and their fixed cases live in `omnigraph_evals/analyze.py`,
-  and `analyze validate` checks them.
+  and `analyze validate` checks them and the shape of every `checks.json`.
+  Where the right answer is in the starting graph, expect a reference query's
+  rows rather than copying them into the task.
 - **Compare arms within a job.** Arms of one job share time, API load and
   machine; runs from different jobs differ in more than the arm.
 - **Keep what a change cites.** `analyze keep jobs/<job>` copies its summaries

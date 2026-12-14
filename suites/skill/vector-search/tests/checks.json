@@ -1,77 +1,89 @@
 [
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "similar_projects",
-    "params": {
-      "team": "t-web",
-      "v": [
-        1.0,
-        0.0,
-        0.0,
-        0.0
+    "actual": {
+      "query": "similar_projects",
+      "file": "queries.gq",
+      "params": {
+        "team": "t-web",
+        "v": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "expect": {
+      "rows": [
+        [
+          "p-viz"
+        ],
+        [
+          "p-site"
+        ]
       ]
     },
-    "ordered": true,
-    "rows": [
-      [
-        "p-viz"
-      ],
-      [
-        "p-site"
-      ]
-    ]
+    "match": "ordered"
   },
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "similar_projects",
-    "params": {
-      "team": "t-web",
-      "v": [
-        0.0,
-        1.0,
-        0.2,
-        0.0
+    "actual": {
+      "query": "similar_projects",
+      "file": "queries.gq",
+      "params": {
+        "team": "t-web",
+        "v": [
+          0.0,
+          1.0,
+          0.2,
+          0.0
+        ]
+      }
+    },
+    "expect": {
+      "rows": [
+        [
+          "p-site"
+        ],
+        [
+          "p-viz"
+        ]
       ]
     },
-    "ordered": true,
-    "rows": [
-      [
-        "p-site"
-      ],
-      [
-        "p-viz"
-      ]
-    ]
+    "match": "ordered"
   },
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "similar_projects",
-    "params": {
-      "team": "t-core",
-      "v": [
-        0.0,
-        1.0,
-        0.0,
-        0.0
-      ]
+    "actual": {
+      "query": "similar_projects",
+      "file": "queries.gq",
+      "params": {
+        "team": "t-core",
+        "v": [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
     },
-    "rows": [
-      [
-        "p-engine"
+    "expect": {
+      "rows": [
+        [
+          "p-engine"
+        ]
       ]
-    ]
+    }
   },
   {
-    "run": "gq",
-    "gq": "query check() { match { $p: Project { slug: \"p-ingest\" } } return { $p.title, $p.description } }\n",
-    "rows": [
-      [
-        "Ingest pipeline",
-        "Stream product events into the warehouse."
+    "actual": {
+      "gq": "query check() { match { $p: Project { slug: \"p-ingest\" } } return { $p.title, $p.description } }\n"
+    },
+    "expect": {
+      "rows": [
+        [
+          "Ingest pipeline",
+          "Stream product events into the warehouse."
+        ]
       ]
-    ]
+    }
   }
 ]

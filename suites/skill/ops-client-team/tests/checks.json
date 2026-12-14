@@ -1,0 +1,10 @@
+[
+  {
+    "actual": {
+      "answer": "answer.txt"
+    },
+    "expect": {
+      "gq": "query truth() {\n    match {\n        $o: Org\n        $o.legal_name = \"Fjord Group 2\"\n        $o funds $e\n        $e.phase = \"live\"\n        $a $s:staffed $e\n        $s.ended is null\n    }\n    return { $a.display, sum($s.pct) as share }\n}\n"
+    }
+  }
+]

@@ -1,22 +1,25 @@
 [
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "senior_engineers",
-    "ordered": true,
-    "rows": [
-      [
-        "Alice",
-        4
-      ],
-      [
-        "Erin",
-        3
-      ],
-      [
-        "Grace",
-        3
+    "actual": {
+      "query": "senior_engineers",
+      "file": "queries.gq"
+    },
+    "expect": {
+      "rows": [
+        [
+          "Alice",
+          4
+        ],
+        [
+          "Erin",
+          3
+        ],
+        [
+          "Grace",
+          3
+        ]
       ]
-    ]
+    },
+    "match": "ordered"
   }
 ]

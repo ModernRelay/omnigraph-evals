@@ -1,22 +1,25 @@
 [
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "team_sizes",
-    "ordered": true,
-    "rows": [
-      [
-        "Core",
-        3
-      ],
-      [
-        "Data",
-        2
-      ],
-      [
-        "Web",
-        2
+    "actual": {
+      "query": "team_sizes",
+      "file": "queries.gq"
+    },
+    "expect": {
+      "rows": [
+        [
+          "Core",
+          3
+        ],
+        [
+          "Data",
+          2
+        ],
+        [
+          "Web",
+          2
+        ]
       ]
-    ]
+    },
+    "match": "ordered"
   }
 ]

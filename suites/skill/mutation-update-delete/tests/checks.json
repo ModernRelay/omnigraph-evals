@@ -1,45 +1,57 @@
 [
   {
-    "run": "gq",
-    "gq": "query check() { match { $p: Person { slug: \"bob\" } } return { $p.name, $p.level } }\n",
-    "rows": [
-      [
-        "Bob",
-        3
+    "actual": {
+      "gq": "query check() { match { $p: Person { slug: \"bob\" } } return { $p.name, $p.level } }\n"
+    },
+    "expect": {
+      "rows": [
+        [
+          "Bob",
+          3
+        ]
       ]
-    ]
+    }
   },
   {
-    "run": "gq",
-    "gq": "query check() { match { $p: Project } return { $p.slug } }\n",
-    "rows": [
-      [
-        "p-engine"
-      ],
-      [
-        "p-site"
-      ],
-      [
-        "p-ingest"
+    "actual": {
+      "gq": "query check() { match { $p: Project } return { $p.slug } }\n"
+    },
+    "expect": {
+      "rows": [
+        [
+          "p-engine"
+        ],
+        [
+          "p-site"
+        ],
+        [
+          "p-ingest"
+        ]
       ]
-    ]
+    }
   },
   {
-    "run": "gq",
-    "gq": "query check() { match { $p: Person { slug: \"carol\" } $p worksOn $j } return { $j.slug } }\n",
-    "rows": [
-      [
-        "p-site"
+    "actual": {
+      "gq": "query check() { match { $p: Person { slug: \"carol\" } $p worksOn $j } return { $j.slug } }\n"
+    },
+    "expect": {
+      "rows": [
+        [
+          "p-site"
+        ]
       ]
-    ]
+    }
   },
   {
-    "run": "gq",
-    "gq": "query check() { match { $p: Person } return { count($p) as n } }\n",
-    "rows": [
-      [
-        7
+    "actual": {
+      "gq": "query check() { match { $p: Person } return { count($p) as n } }\n"
+    },
+    "expect": {
+      "rows": [
+        [
+          7
+        ]
       ]
-    ]
+    }
   }
 ]

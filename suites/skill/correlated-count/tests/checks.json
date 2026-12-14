@@ -1,34 +1,40 @@
 [
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "big_teams",
-    "params": {
-      "least": 3
+    "actual": {
+      "query": "big_teams",
+      "file": "queries.gq",
+      "params": {
+        "least": 3
+      }
     },
-    "rows": [
-      [
-        "Core"
+    "expect": {
+      "rows": [
+        [
+          "Core"
+        ]
       ]
-    ]
+    }
   },
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "big_teams",
-    "params": {
-      "least": 2
+    "actual": {
+      "query": "big_teams",
+      "file": "queries.gq",
+      "params": {
+        "least": 2
+      }
     },
-    "rows": [
-      [
-        "Core"
-      ],
-      [
-        "Web"
-      ],
-      [
-        "Data"
+    "expect": {
+      "rows": [
+        [
+          "Core"
+        ],
+        [
+          "Web"
+        ],
+        [
+          "Data"
+        ]
       ]
-    ]
+    }
   }
 ]

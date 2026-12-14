@@ -1,25 +1,28 @@
 [
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "not_senior",
-    "ordered": true,
-    "rows": [
-      [
-        "Bob"
-      ],
-      [
-        "Carol"
-      ],
-      [
-        "Erin"
-      ],
-      [
-        "Frank"
-      ],
-      [
-        "Grace"
+    "actual": {
+      "query": "not_senior",
+      "file": "queries.gq"
+    },
+    "expect": {
+      "rows": [
+        [
+          "Bob"
+        ],
+        [
+          "Carol"
+        ],
+        [
+          "Erin"
+        ],
+        [
+          "Frank"
+        ],
+        [
+          "Grace"
+        ]
       ]
-    ]
+    },
+    "match": "ordered"
   }
 ]

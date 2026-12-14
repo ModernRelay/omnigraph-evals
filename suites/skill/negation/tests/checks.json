@@ -1,12 +1,15 @@
 [
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "idle_people",
-    "rows": [
-      [
-        "Grace"
+    "actual": {
+      "query": "idle_people",
+      "file": "queries.gq"
+    },
+    "expect": {
+      "rows": [
+        [
+          "Grace"
+        ]
       ]
-    ]
+    }
   }
 ]

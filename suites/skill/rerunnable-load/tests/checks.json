@@ -1,25 +1,32 @@
 [
   {
-    "run": "sh",
-    "cmd": "sh ./apply.sh >/dev/null 2>&1"
+    "actual": {
+      "sh": "sh ./apply.sh >/dev/null 2>&1"
+    }
   },
   {
-    "run": "gq",
-    "gq": "query check() { match { $p: Person $p $w:worksOn $j } return { count($w.hours) as n } }\n",
-    "rows": [
-      [
-        9
+    "actual": {
+      "gq": "query check() { match { $p: Person $p $w:worksOn $j } return { count($w.hours) as n } }\n"
+    },
+    "expect": {
+      "rows": [
+        [
+          9
+        ]
       ]
-    ]
+    }
   },
   {
-    "run": "gq",
-    "gq": "query check() { match { $p: Person { slug: \"grace\" } $p $w:worksOn $j } return { $j.slug, $w.hours } }\n",
-    "rows": [
-      [
-        "p-ingest",
-        12
+    "actual": {
+      "gq": "query check() { match { $p: Person { slug: \"grace\" } $p $w:worksOn $j } return { $j.slug, $w.hours } }\n"
+    },
+    "expect": {
+      "rows": [
+        [
+          "p-ingest",
+          12
+        ]
       ]
-    ]
+    }
   }
 ]

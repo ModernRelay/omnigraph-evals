@@ -1,22 +1,25 @@
 [
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "people_named",
-    "params": {
-      "slugs": [
-        "alice",
-        "erin",
-        "zed"
-      ]
+    "actual": {
+      "query": "people_named",
+      "file": "queries.gq",
+      "params": {
+        "slugs": [
+          "alice",
+          "erin",
+          "zed"
+        ]
+      }
     },
-    "rows": [
-      [
-        "Alice"
-      ],
-      [
-        "Erin"
+    "expect": {
+      "rows": [
+        [
+          "Alice"
+        ],
+        [
+          "Erin"
+        ]
       ]
-    ]
+    }
   }
 ]

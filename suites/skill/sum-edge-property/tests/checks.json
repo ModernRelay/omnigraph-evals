@@ -1,22 +1,25 @@
 [
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "team_hours",
-    "ordered": true,
-    "rows": [
-      [
-        "Web",
-        70
-      ],
-      [
-        "Core",
-        55
-      ],
-      [
-        "Data",
-        40
+    "actual": {
+      "query": "team_hours",
+      "file": "queries.gq"
+    },
+    "expect": {
+      "rows": [
+        [
+          "Web",
+          70
+        ],
+        [
+          "Core",
+          55
+        ],
+        [
+          "Data",
+          40
+        ]
       ]
-    ]
+    },
+    "match": "ordered"
   }
 ]
