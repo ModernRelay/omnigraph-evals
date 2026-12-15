@@ -2,7 +2,8 @@
 # whole graphs, with and without onboarding's project AGENTS.md?
 # The help block is the one ModernRelay/omnigraph#1676 shipped; results/cli-opus
 # ran it with a fourth line, "Query rather than export…", cut before release.
-# The help and the export note are simulated in the arm's wrapper (images/base/eval).
+# The hint, the help and the export note are CLI changes simulated as output
+# rules (CHANGES in images/base/eval/omnigraph_eval.py).
 schema_version: 2
 job_name: cli-help
 n_samples: 5
@@ -16,19 +17,19 @@ agents:
     import_path: omnigraph_evals.agent:OmnigraphClaudeCode
     model_name: anthropic/claude-opus-5-5
     kwargs: {max_turns: 40, disable_web_search: true,
-             arm: {omnigraph: v0.18.0, skill: builtin, hint: true}}
+             arm: {omnigraph: v0.18.0, skill: builtin, cli: [hint]}}
   - name: help
     import_path: omnigraph_evals.agent:OmnigraphClaudeCode
     model_name: anthropic/claude-opus-5-5
     kwargs: {max_turns: 40, disable_web_search: true,
-             arm: {omnigraph: v0.18.0, skill: builtin, hint: true, help: true, exportnote: true}}
+             arm: {omnigraph: v0.18.0, skill: builtin, cli: [hint, help, exportnote]}}
   - name: agents
     import_path: omnigraph_evals.agent:OmnigraphClaudeCode
     model_name: anthropic/claude-opus-5-5
     kwargs: {max_turns: 40, disable_web_search: true,
-             arm: {omnigraph: v0.18.0, skill: builtin, hint: true, agents: true}}
+             arm: {omnigraph: v0.18.0, skill: builtin, agents: true, cli: [hint]}}
   - name: agents-help
     import_path: omnigraph_evals.agent:OmnigraphClaudeCode
     model_name: anthropic/claude-opus-5-5
     kwargs: {max_turns: 40, disable_web_search: true,
-             arm: {omnigraph: v0.18.0, skill: builtin, hint: true, agents: true, help: true, exportnote: true}}
+             arm: {omnigraph: v0.18.0, skill: builtin, agents: true, cli: [hint, help, exportnote]}}

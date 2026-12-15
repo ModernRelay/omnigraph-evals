@@ -33,7 +33,7 @@ RUN set -eu; arch="$(uname -m | sed 's/aarch64/arm64/')"; \
 ENV OMNIGRAPH_VERSION=$DEFAULT_VERSION
 
 COPY fixtures /opt/eval/fixtures
-COPY images/base/eval/omnigraph_eval.py /opt/eval/omnigraph_eval.py
+COPY images/base/eval/omnigraph_eval.py images/base/eval/wrapper.py /opt/eval/
 RUN printf '#!/bin/sh\nexec python3 /opt/eval/omnigraph_eval.py prepare\n' > /usr/local/bin/eval-prepare \
  && printf '#!/bin/sh\nexec python3 /opt/eval/omnigraph_eval.py check\n' > /usr/local/bin/eval-check \
  && chmod +x /usr/local/bin/eval-prepare /usr/local/bin/eval-check
