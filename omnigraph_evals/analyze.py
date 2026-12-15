@@ -1,7 +1,8 @@
 """Score finished Harbor jobs: transcript rules, clustered statistics, reports.
 
-Harbor runs the trials and the checks (each task's tests/ write `pass` and one
-0/1 per check). This reads what it leaves in a job directory: per trial the
+Harbor runs the trials and the checks (each task's tests/ write one 0/1
+`reward` and, in details.json, each check's outcome and 0-1 score). This reads
+what it leaves in a job directory: per trial the
 arm (the agent entry's `name` and its `arm` option), the task, the rewards,
 cost, and Claude Code's stream-json transcript (agent/claude-code.txt). From
 the transcript it scores how the agent worked (RULES), what it read of the
@@ -10,11 +11,12 @@ compares arms task by task, with 95% intervals clustered by task.
 
     uv run python -m omnigraph_evals.analyze report jobs/<job> [results/<run> ...]
     uv run python -m omnigraph_evals.analyze keep jobs/<job> [--as NAME]
-    uv run python -m omnigraph_evals.analyze validate
+    uv run python -m omnigraph_evals.analyze validate   # rule cases and every checks.json
 """
 
 import argparse
 import contextlib
+import importlib.util
 import io
 import json
 import os
@@ -686,6 +688,7 @@ def interval(values):
 
 METRICS = [
     ("pass", "pass rate", 3),
+    ("score", "check score (partial credit)", 3),
     ("turns", "turns", 1),
     ("omnigraph_errors", "failed omnigraph calls", 2),
     ("duration_s", "seconds", 1),
@@ -918,7 +921,9 @@ def trial_record(trial):
     stats = analyse(transcript, WORK, fixture=task_fixture(task_path) != "none")
     details_file = trial / "verifier" / "details.json"
     details = json.loads(details_file.read_text()) if details_file.is_file() else []
-    checks = [d["ok"] for d in details if isinstance(d, dict)]
+    details = [d for d in details if isinstance(d, dict)]
+    checks = [d["ok"] for d in details]
+    scores = [d["score"] for d in details if "score" in d]
     if not checks:  # jobs run before reward.json held one reward
         checks = [bool(v) for k, v in rewards.items() if k.startswith("check_")]
     timed_out = "Timeout" in exception
@@ -930,6 +935,7 @@ def trial_record(trial):
         "model": agent.get("model_name"),
         "pass": bool(rewards.get("reward", rewards.get("pass")))
         and passed(0, timed_out, stats["max_turns_hit"]),
+        "score": sum(scores) / len(scores) if scores else None,
         "checks_passed": sum(checks),
         "checks": len(checks),
         "timed_out": timed_out,
@@ -1002,12 +1008,34 @@ def cmd_keep(args):
     print(f"kept {job.name} in {dest.relative_to(ROOT)}")
 
 
+def check_file_errors():
+    """[(checks.json, error)] for every task's checks, by the shape rules the
+    checks themselves run with (images/base/eval/omnigraph_eval.py)."""
+    path = ROOT / "images" / "base" / "eval" / "omnigraph_eval.py"
+    spec = importlib.util.spec_from_file_location("omnigraph_eval", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    out = []
+    for f in sorted(ROOT.glob("suites/*/*/tests/checks.json")):
+        checks = json.loads(f.read_text())
+        if not checks:
+            out.append((f, "no checks"))
+        for i, c in enumerate(checks):
+            out += [(f, f"check {i + 1}: {e}") for e in module.check_errors(c)]
+    return out
+
+
 def cmd_validate(args):
     wrong = check_rule_cases()
     for n, rule, want, got in wrong:
         print(f"FAIL rule case {n}: {rule} should be {want}, is {got}")
     print(f"{len(RULE_CASES) - len({n for n, *_ in wrong})}/{len(RULE_CASES)} rule cases pass")
-    return 1 if wrong else 0
+    bad = check_file_errors()
+    for f, e in bad:
+        print(f"FAIL {f.relative_to(ROOT)}: {e}")
+    tasks = len(list(ROOT.glob("suites/*/*/tests/checks.json")))
+    print(f"{tasks - len({f for f, _ in bad})}/{tasks} checks.json files are well formed")
+    return 1 if wrong or bad else 0
 
 
 def main():
@@ -1022,7 +1050,7 @@ def main():
     k = sub.add_parser("keep", help="copy a job's summaries (not transcripts) into results/")
     k.add_argument("job")
     k.add_argument("--as", dest="name", help="the kept run's name (default: the job's)")
-    sub.add_parser("validate", help="check the transcript rules against their fixed cases")
+    sub.add_parser("validate", help="check the rules' fixed cases and every task's checks.json")
     args = p.parse_args()
     sys.exit(
         {"report": cmd_report, "keep": cmd_keep, "validate": cmd_validate}[args.cmd](args) or 0

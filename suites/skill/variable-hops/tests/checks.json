@@ -1,27 +1,33 @@
 [
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "mentoring_tree",
-    "params": {
-      "who": "dan"
+    "actual": {
+      "query": "mentoring_tree",
+      "file": "queries.gq",
+      "params": {
+        "who": "dan"
+      }
     },
-    "rows": [
-      [
-        "Alice"
-      ],
-      [
-        "Bob"
+    "expect": {
+      "rows": [
+        [
+          "Alice"
+        ],
+        [
+          "Bob"
+        ]
       ]
-    ]
+    }
   },
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "mentoring_tree",
-    "params": {
-      "who": "grace"
+    "actual": {
+      "query": "mentoring_tree",
+      "file": "queries.gq",
+      "params": {
+        "who": "grace"
+      }
     },
-    "rows": []
+    "expect": {
+      "rows": []
+    }
   }
 ]

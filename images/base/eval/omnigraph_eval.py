@@ -5,11 +5,33 @@ idempotent, so the agent, the reference solution and the checks can all call it
 and the workspace is built once, by the arm's own CLI. `check` runs a task's
 checks (/tests/checks.json) with the real CLI and writes the verifier's
 reward.json. Standard library only.
+
+A check reads an `actual` result, compares it with what to `expect` by a
+`match`, and scores it from 0 to 1:
+
+  actual    {"gq": "query q() {...}", "params": {...}}  a query on the graph as the agent left it
+            {"query": "name", "file": "queries.gq", "params": {...}}  a query the agent wrote
+            {"answer": "answer.txt"}  the agent's answer, one row per line
+            {"sh": "..."}  a command's exit status, with no expect or match
+  expect    {"rows": [[...], ...]}  the right rows, written in the task
+            {"gq": "...", "params": {...}}  the right rows, read from the graph as the
+                                   task gave it, before the agent ran
+  match     "set" (default): the same rows in any order; "ordered": the same rows
+            in order; "contains": at least the expected rows
+  at_least  the score that passes (default 1). The score is F1 over rows, or
+            recall for "contains", so it gives partial credit for a ranked or
+            long answer while the reward stays the all-or-nothing pass@k needs.
+
+A row matches when it holds every expected value; extra columns are allowed.
+An answer line matches when it reads as the expected row's values joined by
+spaces, ignoring case, spacing, a % sign and repeated lines. A gq source takes `"graph":
+"start"` or `"final"` to read the other graph than its default.
 """
 
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -25,6 +47,7 @@ TASK = Path("/opt/task")  # the task's setup.sh and files/
 WORK = Path("/app")  # where Harbor runs the agent
 CONFIG = Path("/logs/agent/sessions")  # Harbor's CLAUDE_CONFIG_DIR for Claude Code
 MARK = Path("/opt/eval/prepared.json")
+START = Path("/opt/eval/start")  # the task's graphs before the agent ran, for `expect`
 ARM_SKILL = Path("/opt/eval/arm-skill")  # an arm's skill directory, uploaded by the agent class
 DEFAULT_ARM = {"omnigraph": os.environ.get("OMNIGRAPH_VERSION", ""), "skill": "builtin"}
 OPTIONS = ("hint", "help", "exportnote", "schemaguide", "agents", "global", "installed")
@@ -51,10 +74,6 @@ def norm(value):
     return value
 
 
-def row_key(values):
-    return tuple(sorted(json.dumps(norm(v), sort_keys=True) for v in values))
-
-
 def contains(row, values):
     """Whether a result row holds every expected value; extra columns are allowed."""
     pool = [json.dumps(norm(v), sort_keys=True) for v in row]
@@ -66,20 +85,140 @@ def contains(row, values):
     return True
 
 
-def compare(expected, result, ordered):
-    columns = result.get("columns", [])
-    actual = [[row.get(c) for c in columns if c in row] for row in result.get("rows", [])]
-    if len(actual) != len(expected):
-        return False, actual
+def text(value):
+    """A value as an answer file holds it: case, spacing and a % sign ignored."""
+    return " ".join(str(value).replace("%", " ").casefold().split())
+
+
+def matched(want, got, ordered):
+    """How many expected rows the result holds, each in a row of its own (and in
+    its own place, if ordered)."""
     if ordered:
-        return all(contains(a, e) for a, e in zip(actual, expected)), actual
-    unused = list(actual)
-    for e in expected:
-        match = next((a for a in unused if contains(a, e)), None)
-        if match is None:
-            return False, actual
-        unused.remove(match)
-    return True, actual
+        return sum(contains(g, w) for w, g in zip(want, got))
+    unused = list(got)
+    n = 0
+    for w in want:
+        hit = next((g for g in unused if contains(g, w)), None)
+        if hit is not None:
+            unused.remove(hit)
+            n += 1
+    return n
+
+
+def score(want, got, match):
+    """1 when the result is right. Below that, recall for "contains", else F1, so
+    a missing row and an extra row cost the same."""
+    n = matched(want, got, match == "ordered")
+    if match == "contains":
+        return n / len(want) if want else 1.0
+    return 2 * n / (len(want) + len(got)) if want or got else 1.0
+
+
+SOURCES = {
+    "sh": {"sh"},
+    "gq": {"gq", "params", "graph"},
+    "query": {"query", "file", "params"},
+    "answer": {"answer"},
+}
+MATCHES = ("set", "ordered", "contains")
+
+
+def source_errors(source, where, kinds):
+    if not isinstance(source, dict) or len(set(source) & set(kinds)) != 1:
+        return [f"{where} must name one of {', '.join(kinds)}"]
+    kind = next(k for k in kinds if k in source)
+    errors = [f"{where}.{k} is not a {kind} key" for k in sorted(set(source) - SOURCES[kind])]
+    if kind == "gq" and not re.search(r"\bquery\s+\w+", source["gq"]):
+        errors.append(f"{where}.gq defines no query")
+    if kind == "query" and "file" not in source:
+        errors.append(f"{where} names no file")
+    if source.get("graph", "start") not in ("start", "final"):
+        errors.append(f"{where}.graph is start or final")
+    if not isinstance(source.get("params", {}), dict):
+        errors.append(f"{where}.params is an object")
+    return errors
+
+
+def check_errors(check):
+    """What is wrong with a check's shape; empty when it is well formed."""
+    if not isinstance(check, dict):
+        return ["a check is an object"]
+    errors = [
+        f"{k} is not a check key"
+        for k in sorted(set(check) - {"actual", "expect", "match", "at_least"})
+    ]
+    errors += source_errors(check.get("actual"), "actual", ("sh", "gq", "query", "answer"))
+    if "sh" in (check.get("actual") or {}):
+        if set(check) & {"expect", "match", "at_least"}:
+            errors.append("an sh check passes on exit status: no expect, match or at_least")
+        return errors
+    expect = check.get("expect")
+    if isinstance(expect, dict) and "rows" in expect:
+        rows = expect["rows"]
+        if set(expect) != {"rows"} or not (
+            isinstance(rows, list) and all(isinstance(r, list) for r in rows)
+        ):
+            errors.append("expect.rows is a list of rows, each a list of values")
+    else:
+        errors += source_errors(expect, "expect", ("rows", "gq"))
+    if check.get("match", "set") not in MATCHES:
+        errors.append(f"match is one of {', '.join(MATCHES)}")
+    at_least = check.get("at_least", 1)
+    if isinstance(at_least, bool) or not isinstance(at_least, int | float) or not 0 < at_least <= 1:
+        errors.append("at_least is a number above 0, at most 1")
+    return errors
+
+
+class CheckFailed(Exception):
+    pass
+
+
+def graph(source, default):
+    """The graph a source reads: the workspace's as the agent left it ("final"),
+    or as the task gave it ("start")."""
+    target = os.environ.get("EVAL_TARGET", "./graph.omni")
+    if source.get("graph", default) == "final":
+        return target
+    start = START / Path(target).name
+    if not start.exists():
+        raise CheckFailed(f"the task gave no {target} to compute the expected rows from")
+    return str(start)
+
+
+def read_rows(source, default_graph):
+    """The rows a source holds, each a list of values."""
+    if "answer" in source:
+        f = WORK / source["answer"]
+        if not f.is_file():
+            raise CheckFailed(f"{source['answer']} was not written")
+        lines = dict.fromkeys(text(line) for line in f.read_text(errors="replace").splitlines())
+        return [[line] for line in lines if line]  # a repeated line counts once
+    if "query" in source:
+        file, name = WORK / source["file"], source["query"]
+        if not file.exists():
+            raise CheckFailed(f"{source['file']} was not written")
+    else:
+        file = Path(tempfile.mkdtemp()) / "check.gq"
+        file.write_text(source["gq"])
+        name = re.search(r"\bquery\s+(\w+)", source["gq"]).group(1)
+    params = shlex.quote(json.dumps(source.get("params", {})))
+    target = graph(source, default_graph)
+    r = sh(
+        f"omnigraph query {name} --query {file} --params {params} --target {target} --format json",
+        check=False,
+    )
+    if r.returncode:
+        raise CheckFailed(r.stderr.strip()[-400:])
+    try:
+        result = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        raise CheckFailed(f"unparseable output: {r.stdout[:200]}") from None
+    columns = result.get("columns", [])
+    return [[row.get(c) for c in columns if c in row] for row in result.get("rows", [])]
+
+
+def shown(rows):
+    return json.dumps(rows[:10])[:300] + (f" and {len(rows) - 10} more" if len(rows) > 10 else "")
 
 
 SERVE_SKILL = r"""if [ "$1" = skill ] && { [ "$2" = show ] || [ "$2" = export ]; }; then
@@ -322,6 +461,13 @@ def build_workspace():
         sh(f"sh {TASK / 'setup.sh'}", env)
 
 
+def keep_start():
+    """A copy of each graph the task gives, before the agent runs, so a check
+    can read the right answer from the graph as it was."""
+    for g in WORK.glob("*.omni"):
+        shutil.copytree(g, START / g.name, symlinks=True)
+
+
 def place_agent_files(arm):
     """Register the graph as a named target and write onboarding's agent files,
     cut from the arm's own onboarding guide."""
@@ -370,53 +516,45 @@ def prepare():
     arm["omnigraph"] = install_binaries(arm)
     write_wrapper(arm)
     build_workspace()
+    keep_start()
     place_agent_files(arm)
     install_skill(arm)
     MARK.write_text(json.dumps(arm))
 
 
 def run_check(check):
-    kind = check["run"]
-    target = check.get("target", os.environ.get("EVAL_TARGET", "./graph.omni"))
-    branch = f" --branch {check['branch']}" if "branch" in check else ""
-    if kind == "sh":
-        r = sh(check["cmd"], check=False)
-        return r.returncode == 0, (r.stdout + r.stderr)[-400:]
-    if kind == "query":
-        if not (WORK / check["file"]).exists():
-            return False, f"{check['file']} was not written"
-        params = json.dumps(check.get("params", {}))
-        cmd = (
-            f"omnigraph query {check['query']} --query {check['file']} "
-            f"--params '{params}' --target {target}{branch} --format json"
-        )
-    elif kind == "gq":
-        gq = Path(tempfile.mkdtemp()) / "check.gq"
-        gq.write_text(check["gq"])
-        cmd = f"omnigraph query check --query {gq} --target {target}{branch} --format json"
-    else:
-        return False, f"unknown check kind {kind}"
-    r = sh(cmd, check=False)
-    if r.returncode:
-        return False, r.stderr.strip()[-400:]
+    """(ok, score, why): the check's actual rows against its expected rows."""
+    actual = check["actual"]
+    if "sh" in actual:
+        r = sh(actual["sh"], check=False)
+        ok = r.returncode == 0
+        return ok, float(ok), None if ok else (r.stdout + r.stderr)[-400:]
+    expect = check["expect"]
     try:
-        result = json.loads(r.stdout)
-    except json.JSONDecodeError:
-        return False, f"unparseable output: {r.stdout[:200]}"
-    ok, actual = compare(check["rows"], result, check.get("ordered", False))
-    return ok, None if ok else f"rows {actual}"
+        got = read_rows(actual, "final")
+        want = expect["rows"] if "rows" in expect else read_rows(expect, "start")
+    except CheckFailed as e:
+        return False, 0.0, str(e)
+    if "answer" in actual:
+        want = [[text(" ".join(str(norm(v)) for v in row))] for row in want]
+    s = score(want, got, check.get("match", "set"))
+    ok = s >= check.get("at_least", 1)
+    return ok, round(s, 4), None if ok else f"got {shown(got)}; expected {shown(want)}"
 
 
 def check():
     """Every check of the task, with the real CLI. reward.json holds Harbor's one
-    reward, 1 when every check holds, so Harbor's mean, pass@k and regrade read
-    it; details.json holds each check's outcome and why it failed."""
+    reward, 1 when every check passes, so Harbor's mean, pass@k and regrade read
+    it; details.json holds each check's outcome, score and why it failed."""
     checks = json.loads(Path("/tests/checks.json").read_text())
+    errors = [f"check {i + 1}: {e}" for i, c in enumerate(checks) for e in check_errors(c)]
+    if errors:
+        sys.exit("malformed checks.json:\n" + "\n".join(errors))
     results = [run_check(c) for c in checks]
     out = Path("/logs/verifier")
     out.mkdir(parents=True, exist_ok=True)
-    (out / "reward.json").write_text(json.dumps({"reward": int(all(ok for ok, _ in results))}))
-    details = [{"ok": ok, "why": why} for ok, why in results]
+    (out / "reward.json").write_text(json.dumps({"reward": int(all(ok for ok, _, _ in results))}))
+    details = [{"ok": ok, "score": s, "why": why} for ok, s, why in results]
     (out / "details.json").write_text(json.dumps(details, indent=1))
 
 

@@ -1,18 +1,21 @@
 [
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "find_projects",
-    "params": {
-      "q": "graph"
+    "actual": {
+      "query": "find_projects",
+      "file": "queries.gq",
+      "params": {
+        "q": "graph"
+      }
     },
-    "rows": [
-      [
-        "p-engine"
-      ],
-      [
-        "p-viz"
+    "expect": {
+      "rows": [
+        [
+          "p-engine"
+        ],
+        [
+          "p-viz"
+        ]
       ]
-    ]
+    }
   }
 ]

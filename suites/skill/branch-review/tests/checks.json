@@ -1,24 +1,31 @@
 [
   {
-    "run": "gq",
-    "gq": "query check() { match { $a: Person { slug: \"grace\" } $a mentors $b } return { $b.slug } }\n",
-    "rows": [
-      [
-        "erin"
+    "actual": {
+      "gq": "query check() { match { $a: Person { slug: \"grace\" } $a mentors $b } return { $b.slug } }\n"
+    },
+    "expect": {
+      "rows": [
+        [
+          "erin"
+        ]
       ]
-    ]
+    }
   },
   {
-    "run": "gq",
-    "gq": "query check() { match { $a: Person $a mentors $b } return { count($b) as n } }\n",
-    "rows": [
-      [
-        4
+    "actual": {
+      "gq": "query check() { match { $a: Person $a mentors $b } return { count($b) as n } }\n"
+    },
+    "expect": {
+      "rows": [
+        [
+          4
+        ]
       ]
-    ]
+    }
   },
   {
-    "run": "sh",
-    "cmd": "! omnigraph branch list --target ./graph.omni 2>/dev/null | grep -q 'review/mentoring'"
+    "actual": {
+      "sh": "! omnigraph branch list --target ./graph.omni 2>/dev/null | grep -q 'review/mentoring'"
+    }
   }
 ]

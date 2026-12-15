@@ -20,7 +20,7 @@ yet made), so a change to Omnigraph is measured before it ships.
 | `arms/*.yaml` | Harbor job files: the arms of one experiment |
 | `results/` | Kept summaries of the runs that changes cite |
 
-Suites so far: `skill` (39 tasks: reads, writes, loads, schemas, branches,
+Suites so far: `skill` (40 tasks: reads, writes, loads, schemas, branches,
 history, search, a served cluster, and plain questions on a graph whose names
 the questions do not use).
 
@@ -65,7 +65,8 @@ machine: compare arms within a job.
 
 Every mean has a 95% interval clustered by task, arms are compared as paired
 differences task by task (`*` where the interval excludes zero), and pass^k is
-the share of tasks that passed every trial. Rules score how the agent worked,
+the share of tasks that passed every trial. The check score is the mean of
+each trial's check scores, the partial credit behind a failed pass. Rules score how the agent worked,
 apart from the outcome: a plan before every schema apply, lint after writing a
 `.gq`, never rebuilding the given graph, selecting and counting in the query,
 never reading an export of the graph (`no-dump-read`). The report also says
@@ -76,7 +77,24 @@ skill's `references/schema-design.md` before writing a schema.
 
 A task is a Harbor task folder. Its Dockerfile starts `FROM
 omnigraph-evals-base:latest` and sets `EVAL_FIXTURE`; `tests/test.sh` runs
-`eval-prepare` and `eval-check`, which runs `tests/checks.json` (`query`, `gq`
-or `sh` checks) and writes Harbor's one `reward` (1 when every check holds), with each check's outcome in `details.json`. Every reference
-solution must pass and no check may pass on an untouched workspace: run the
-`oracle` and `nop` agents above.
+`eval-prepare` and `eval-check`, which runs `tests/checks.json` and writes
+Harbor's one `reward` (1 when every check passes), with each check's outcome
+and score in `details.json`.
+
+Each check reads an `actual` result and compares it with what to `expect` by a
+`match`:
+
+| part | choices |
+|---|---|
+| `actual` | `gq`: a query on the graph as the agent left it; `query` + `file`: a query the agent wrote; `answer`: the agent's answer file, one row per line; `sh`: a command's exit status (no `expect` or `match`) |
+| `expect` | `rows`: the right rows, written in the task; `gq`: a reference query on the graph as the task gave it, before the agent ran, so a question about a large graph needs no hand-copied answer and stays right when the fixture changes |
+| `match` | `set` (default), `ordered`, or `contains` (at least these rows); `at_least` sets the score that passes (default 1) |
+
+The score is F1 over rows (recall for `contains`), so a long or ranked answer
+gets partial credit in the report while the reward stays 0 or 1, which pass@k
+needs. An answer line matches a row when it reads as the row's values joined by
+spaces, ignoring case, spacing and a % sign. The full rules are in the header
+of `images/base/eval/omnigraph_eval.py`, and `analyze validate` checks every
+`checks.json` against them. `ops-client-team` is the example of a reference
+query. Every reference solution must pass and no check may pass on an untouched
+workspace: run the `oracle` and `nop` agents above.

@@ -1,6 +1,14 @@
 [
   {
-    "run": "sh",
-    "cmd": "python3 - <<'PY'\nimport re, sys\ngot = {re.sub(r\"\\s+\", \" \", l.replace(\"%\", \"\").strip().lower()) for l in open(\"answer.txt\") if l.strip()}\nprint(sorted(got))\nsys.exit(got != {'lena vogt'})\nPY\n"
+    "actual": {
+      "answer": "answer.txt"
+    },
+    "expect": {
+      "rows": [
+        [
+          "Lena Vogt"
+        ]
+      ]
+    }
   }
 ]

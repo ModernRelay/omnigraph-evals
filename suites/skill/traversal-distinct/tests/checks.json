@@ -1,39 +1,45 @@
 [
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "team_contributors",
-    "params": {
-      "team": "t-web"
+    "actual": {
+      "query": "team_contributors",
+      "file": "queries.gq",
+      "params": {
+        "team": "t-web"
+      }
     },
-    "ordered": true,
-    "rows": [
-      [
-        "Carol"
-      ],
-      [
-        "Frank"
+    "expect": {
+      "rows": [
+        [
+          "Carol"
+        ],
+        [
+          "Frank"
+        ]
       ]
-    ]
+    },
+    "match": "ordered"
   },
   {
-    "run": "query",
-    "file": "queries.gq",
-    "query": "team_contributors",
-    "params": {
-      "team": "t-core"
+    "actual": {
+      "query": "team_contributors",
+      "file": "queries.gq",
+      "params": {
+        "team": "t-core"
+      }
     },
-    "ordered": true,
-    "rows": [
-      [
-        "Alice"
-      ],
-      [
-        "Bob"
-      ],
-      [
-        "Dan"
+    "expect": {
+      "rows": [
+        [
+          "Alice"
+        ],
+        [
+          "Bob"
+        ],
+        [
+          "Dan"
+        ]
       ]
-    ]
+    },
+    "match": "ordered"
   }
 ]

@@ -1,40 +1,44 @@
 [
   {
-    "run": "gq",
-    "gq": "query check() { match { $p: Person } return { $p.slug, $p.email } }\n",
-    "rows": [
-      [
-        "alice",
-        "alice@example.com"
-      ],
-      [
-        "bob",
-        "bob@example.com"
-      ],
-      [
-        "carol",
-        "carol@example.com"
-      ],
-      [
-        "dan",
-        "dan@example.com"
-      ],
-      [
-        "erin",
-        "erin@example.com"
-      ],
-      [
-        "frank",
-        "frank@example.com"
-      ],
-      [
-        "grace",
-        "grace@example.com"
+    "actual": {
+      "gq": "query check() { match { $p: Person } return { $p.slug, $p.email } }\n"
+    },
+    "expect": {
+      "rows": [
+        [
+          "alice",
+          "alice@example.com"
+        ],
+        [
+          "bob",
+          "bob@example.com"
+        ],
+        [
+          "carol",
+          "carol@example.com"
+        ],
+        [
+          "dan",
+          "dan@example.com"
+        ],
+        [
+          "erin",
+          "erin@example.com"
+        ],
+        [
+          "frank",
+          "frank@example.com"
+        ],
+        [
+          "grace",
+          "grace@example.com"
+        ]
       ]
-    ]
+    }
   },
   {
-    "run": "sh",
-    "cmd": "omnigraph schema show --target ./graph.omni 2>/dev/null | grep -qE '^[[:space:]]*email: String([[:space:]]+@.*)?$'"
+    "actual": {
+      "sh": "omnigraph schema show --target ./graph.omni 2>/dev/null | grep -qE '^[[:space:]]*email: String([[:space:]]+@.*)?$'"
+    }
   }
 ]
