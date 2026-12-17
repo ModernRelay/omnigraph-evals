@@ -47,13 +47,62 @@ works with; `eval-prepare` sets it up inside the trial before the agent starts:
 
 | key | values |
 |---|---|
-| `omnigraph` | a release installed in the base image (default `v0.18.1`), or a host directory with Linux `omnigraph` and `omnigraph-server` builds (a branch) |
+| `omnigraph` | the build: a release tag (default `v0.18.1`), a nightly `edge-…` tag, `ci:<commit>` (CI's Linux build of that commit), or a host directory with Linux `omnigraph` and `omnigraph-server` builds |
 | `skill` | `none` (refused; the binary's copy blanked), `builtin`, or a host directory holding a skill |
-| `hint`, `help`, `exportnote`, `schemaguide` | simulated CLI changes: an error hint naming the skill, a start-here block in `--help`, a note on `export`, schema-guide pointers |
+| `cli` | CLI changes simulated as output rules around the binary: names from `CHANGES` (`hint`, `help`, `exportnote`, `schemaguide`), or `{name, rules}` |
 | `agents`, `global` | onboarding's project `AGENTS.md` and global `CLAUDE.md`, cut from the arm's own onboarding guide and filled with the fixture's `agents.toml` |
 | `installed` | the skill installed where Claude Code loads skills |
 
 The default applies to `oracle`, `nop` and arms that omit `omnigraph`.
+
+### Builds
+
+`omnigraph_evals/builds.py` fetches a build the image lacks on the host, checks
+it, caches it in `~/.cache/omnigraph-evals/builds`, and the agent class uploads
+it into the trial. A release comes from its GitHub release and is checked
+against the release's `.sha256`, so a published tag needs no image rebuild;
+the image's own releases (`OMNIGRAPH_VERSIONS` in its Dockerfile) only save the
+download. `ci:<commit>` is the `bench-binaries-<sha>` artifact of
+ModernRelay/omnigraph's bench-binaries workflow, fetched with `gh` and checked
+against its digest: it exists for pushes to `main`, `bench/**` branches and `v*`
+tags, and for pull requests labelled `benchmark`, about 55 minutes after the
+push, for 90 days, arm64 only. To test a change before CI builds it, build
+Linux binaries yourself and pass their directory.
+
+A job resolves each build once, so a moving tag such as `edge` stays the same
+build for the whole job, and the name it is installed under carries its
+digest (`edge-2f18e80bf9be`), which `agent/arm.json` records.
+
+### Simulated CLI changes
+
+A change to what the CLI prints can be tried without a build. A CLI change is
+a named list of output rules; a rule says which calls it applies to (`args`, a
+regex searched in the arguments joined by spaces, and `exit`, `ok` or `fail`),
+which stream it edits, and one edit: `prepend` or `append` a text, skipped when
+the CLI already prints it, or `sub` a regex `with` a replacement. Rules apply
+in the order the arm lists its changes. The named ones are in `CHANGES` in
+`images/base/eval/omnigraph_eval.py`; `hint` and `help` shipped in v0.18.1, so
+on that release they change nothing. To try a new hint on a CLI that has one,
+replace it:
+
+```yaml
+arm:
+  omnigraph: v0.18.1
+  cli:
+    - name: hint-errors
+      rules:
+        - {when: {exit: fail}, stream: stderr,
+           sub: '^hint: .*$', with: 'hint: the new wording'}
+```
+
+The rules only change text: a change to how a command behaves needs a build.
+A call a rule applies to has the streams its rules edit held back until the
+binary exits, so on those calls the two streams no longer interleave. Each
+trial writes the arm as it ran, rules and all, to `agent/arm.json`. Checks
+run the arm's binary without the rules, so the rules change what the agent
+reads and never what a check reads. An arm's name lists its changes in the
+order they apply, and an inline change carries a digest of its rules
+(`hint-new~677ccb`), so two arms that differ only in their rules stay apart.
 The CLI comparison still runs `v0.17.1` against `v0.18.0`. The help experiment
 uses `v0.18.0` so only the selected arms show a start-here block in `--help`.
 The `v0.18.1` CLI includes that block by default.

@@ -1,6 +1,6 @@
 # The same tasks against two released CLI versions, built-in skill and all:
-# what an upgrade changes for an agent. Add versions to the base image with
-# scripts/build-base.sh --build-arg OMNIGRAPH_VERSIONS="...".
+# what an upgrade changes for an agent. `omnigraph` takes any build
+# (omnigraph_evals/builds.py): a release, a nightly `edge-…`, `ci:<commit>`.
 schema_version: 2
 job_name: cli-versions
 n_samples: 5

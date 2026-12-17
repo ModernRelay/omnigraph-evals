@@ -11,7 +11,7 @@ compares arms task by task, with 95% intervals clustered by task.
 
     uv run python -m omnigraph_evals.analyze report jobs/<job> [results/<run> ...]
     uv run python -m omnigraph_evals.analyze keep jobs/<job> [--as NAME]
-    uv run python -m omnigraph_evals.analyze validate   # rule cases and every checks.json
+    uv run python -m omnigraph_evals.analyze validate   # rule cases, every checks.json and every arm's cli
 """
 
 import argparse
@@ -24,6 +24,8 @@ import re
 import sys
 import tomllib
 from pathlib import Path
+
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "results"
@@ -1008,13 +1010,31 @@ def cmd_keep(args):
     print(f"kept {job.name} in {dest.relative_to(ROOT)}")
 
 
-def check_file_errors():
-    """[(checks.json, error)] for every task's checks, by the shape rules the
-    checks themselves run with (images/base/eval/omnigraph_eval.py)."""
+def eval_module():
+    """images/base/eval/omnigraph_eval.py, which checks and arms run with."""
     path = ROOT / "images" / "base" / "eval" / "omnigraph_eval.py"
     spec = importlib.util.spec_from_file_location("omnigraph_eval", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def arm_file_errors():
+    """[(job file, error)] for every arm's `cli`, by the rules prepare applies."""
+    module = eval_module()
+    out = []
+    for f in sorted(ROOT.glob("arms/*.yaml")):
+        for agent in yaml.safe_load(f.read_text()).get("agents", []):
+            arm = (agent.get("kwargs") or {}).get("arm") or {}
+            _, errors = module.cli_changes(arm.get("cli", []))
+            out += [(f, f"{agent.get('name')}: {e}") for e in errors]
+    return out
+
+
+def check_file_errors():
+    """[(checks.json, error)] for every task's checks, by the shape rules the
+    checks themselves run with (images/base/eval/omnigraph_eval.py)."""
+    module = eval_module()
     out = []
     for f in sorted(ROOT.glob("suites/*/*/tests/checks.json")):
         checks = json.loads(f.read_text())
@@ -1035,7 +1055,12 @@ def cmd_validate(args):
         print(f"FAIL {f.relative_to(ROOT)}: {e}")
     tasks = len(list(ROOT.glob("suites/*/*/tests/checks.json")))
     print(f"{tasks - len({f for f, _ in bad})}/{tasks} checks.json files are well formed")
-    return 1 if wrong or bad else 0
+    arms = arm_file_errors()
+    for f, e in arms:
+        print(f"FAIL {f.relative_to(ROOT)}: {e}")
+    jobs = len(list(ROOT.glob("arms/*.yaml")))
+    print(f"{jobs - len({f for f, _ in arms})}/{jobs} job files have well-formed CLI changes")
+    return 1 if wrong or bad or arms else 0
 
 
 def main():
@@ -1050,7 +1075,9 @@ def main():
     k = sub.add_parser("keep", help="copy a job's summaries (not transcripts) into results/")
     k.add_argument("job")
     k.add_argument("--as", dest="name", help="the kept run's name (default: the job's)")
-    sub.add_parser("validate", help="check the rules' fixed cases and every task's checks.json")
+    sub.add_parser(
+        "validate", help="check the rules' fixed cases, every checks.json and every arm's cli"
+    )
     args = p.parse_args()
     sys.exit(
         {"report": cmd_report, "keep": cmd_keep, "validate": cmd_validate}[args.cmd](args) or 0

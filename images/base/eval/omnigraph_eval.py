@@ -50,7 +50,7 @@ MARK = Path("/opt/eval/prepared.json")
 START = Path("/opt/eval/start")  # the task's graphs before the agent ran, for `expect`
 ARM_SKILL = Path("/opt/eval/arm-skill")  # an arm's skill directory, uploaded by the agent class
 DEFAULT_ARM = {"omnigraph": os.environ.get("OMNIGRAPH_VERSION", ""), "skill": "builtin"}
-OPTIONS = ("hint", "help", "exportnote", "schemaguide", "agents", "global", "installed")
+OPTIONS = ("agents", "global", "installed")  # each on when true
 
 
 def strip_skill(binary, files):
@@ -221,26 +221,6 @@ def shown(rows):
     return json.dumps(rows[:10])[:300] + (f" and {len(rows) - 10} more" if len(rows) > 10 else "")
 
 
-SERVE_SKILL = r"""if [ "$1" = skill ] && { [ "$2" = show ] || [ "$2" = export ]; }; then
-  verb=$2; shift 2; arg=
-  for a in "$@"; do case "$a" in -*) ;; *) arg=$a ;; esac; done
-  if [ "$verb" = show ]; then
-    f="$SKILL/${arg:-SKILL.md}"
-    if [ -f "$f" ]; then exec cat "$f"; fi
-    echo "Error: the skill has no ${arg}; its files: $(cd "$SKILL" && find . -type f | sed 's|^\./||' | sort | paste -sd, - | sed 's/,/, /g')" >&2
-    exit 1
-  fi
-  [ -n "$arg" ] || { echo "error: export needs a directory" >&2; exit 2; }
-  mkdir -p "$arg" && cp -R "$SKILL"/. "$arg"/ && echo "exported the omnigraph skill to $arg"
-  exit
-fi
-"""
-
-
-REFUSE_SKILL = """if [ "$1" = skill ]; then echo "error: unrecognized subcommand 'skill'" >&2; exit 2; fi
-"""
-
-
 HINT = "hint: `omnigraph skill show` prints the guide to Omnigraph's query language, commands and errors"
 
 
@@ -264,44 +244,135 @@ EXPORT_NOTE = (
 )
 
 
-HELP_PART = r"""case "$1" in
-  --help|-h|help) if [ "$#" -eq 1 ]; then
-      cat "$LIBDIR/start-help.txt"; echo; "$LIB" "$@" | sed "s|$EXPORT_OLD|$EXPORT_ABOUT|"; exit $?
-    fi ;;
-esac
-if [ "$#" -eq 0 ]; then
-  { cat "$LIBDIR/start-help.txt"; echo; "$LIB" 2>&1 | sed "s|$EXPORT_OLD|$EXPORT_ABOUT|"; } >&2; exit 2
-fi
-if [ "$1" = export ] || { [ "$1" = help ] && [ "$2" = export ]; }; then
-  for a in "$@"; do case "$a" in --help|-h|help)
-    "$LIB" "$@" | sed "1s|.*|$EXPORT_ABOUT|"; exit $? ;; esac; done
-fi
-"""
-
-
 SCHEMA_GUIDE = (
     "Designing or changing a schema? Read the guide first: "
     "`omnigraph skill show references/schema-design.md`"
 )
 
 
-SCHEMA_GUIDE_PART = r"""if [ "$1" = schema ] || [ "$1" = init ]; then
-  case " $* " in
-    *" --help "*|*" -h "*) cat "$LIBDIR/schema-guide.txt"; echo; "$LIB" "$@"; exit $? ;;
-  esac
-  case "$1 $2" in "schema plan"|init\ *) cat "$LIBDIR/schema-guide.txt" >&2 ;; esac
-  "$LIB" "$@"; s=$?
-  [ $s -eq 0 ] || case "$1 $2" in "schema plan"|init\ *) ;; *) cat "$LIBDIR/schema-guide.txt" >&2 ;; esac
-  [ $s -eq 0 ] || [ -z "$HINT_LINE" ] || echo "$HINT_LINE" >&2
-  exit $s
-fi
-"""
+NO_HELP = r"(?!.*\s(--help|-h)(\s|$))"  # a regex part: the call asks for no help
 
 
-EXPORT_NOTE_PART = r"""if [ "$1" = export ]; then
-  case " $* " in *" --help "*|*" -h "*) ;; *) cat "$LIBDIR/export-note.txt" >&2 ;; esac
-fi
-"""
+# A CLI change is a named list of output rules. A rule edits one output stream
+# of the calls it applies to:
+#   when    {"args": a regex searched in the call's arguments joined by spaces,
+#            "exit": "ok" or "fail"}; both optional
+#   stream  "stdout" or "stderr"
+#   edit    one of "prepend": text, "append": text (each skipped when the stream
+#           already holds the text, so a CLI that ships it shows it once), or
+#           "sub": a regex, with "with": its replacement (Python re, multiline)
+# An arm's `cli` lists changes by name from this table, or as
+# {"name": ..., "rules": [...]}; every rule applies in that order.
+CHANGES = {
+    "hint": [  # shipped in v0.18.1 (ModernRelay/omnigraph#1663)
+        {"when": {"args": r"^(?!skill(\s|$))", "exit": "fail"}, "stream": "stderr", "append": HINT},
+    ],
+    "help": [  # shipped in v0.18.1 (ModernRelay/omnigraph#1676)
+        {
+            "when": {"args": r"^(--help|-h|help)$"},
+            "stream": "stdout",
+            "prepend": START_HELP + "\n",
+        },
+        {
+            "when": {"args": r"^(--help|-h|help)$"},
+            "stream": "stdout",
+            "sub": EXPORT_OLD,
+            "with": EXPORT_ABOUT,
+        },
+        {"when": {"args": r"^$"}, "stream": "stderr", "prepend": START_HELP + "\n"},
+        {"when": {"args": r"^$"}, "stream": "stderr", "sub": EXPORT_OLD, "with": EXPORT_ABOUT},
+        {
+            "when": {"args": r"^(export(\s.*)?\s(--help|-h|help)(\s|$)|help export(\s|$))"},
+            "stream": "stdout",
+            "sub": r"\A.*",
+            "with": EXPORT_ABOUT,
+        },
+    ],
+    "exportnote": [
+        {"when": {"args": r"^export(?!\S)" + NO_HELP}, "stream": "stderr", "prepend": EXPORT_NOTE},
+    ],
+    "schemaguide": [
+        {
+            "when": {"args": r"^(schema|init)(?!\S).*\s(--help|-h)(\s|$)"},
+            "stream": "stdout",
+            "prepend": SCHEMA_GUIDE + "\n\n",
+        },
+        {
+            "when": {"args": r"^(schema\s+plan|init)(?!\S)" + NO_HELP},
+            "stream": "stderr",
+            "prepend": SCHEMA_GUIDE,
+        },
+        {
+            "when": {"args": r"^schema(?!\S)(?!\s+plan(?!\S))" + NO_HELP, "exit": "fail"},
+            "stream": "stderr",
+            "append": SCHEMA_GUIDE,
+        },
+    ],
+}
+EDITS = ("prepend", "append", "sub")
+
+
+def rule_errors(rule):
+    """What is wrong with an output rule; empty when it is well formed."""
+    if not isinstance(rule, dict):
+        return ["a rule is an object"]
+    keys = {"when", "stream", "with", *EDITS}
+    errors = [f"{k} is not a rule key" for k in sorted(set(rule) - keys)]
+    when = rule.get("when", {})
+    if not isinstance(when, dict) or set(when) - {"args", "exit"}:
+        errors.append("when holds only args and exit")
+        when = {}
+    try:
+        re.compile(when.get("args", ""))
+    except (re.error, TypeError) as e:
+        errors.append(f"when.args is not a regex: {e}")
+    if when.get("exit", "ok") not in ("ok", "fail"):
+        errors.append("when.exit is ok or fail")
+    if rule.get("stream") not in ("stdout", "stderr"):
+        errors.append("stream is stdout or stderr")
+    edits = [k for k in EDITS if k in rule]
+    if len(edits) != 1:
+        errors.append("a rule has one edit: prepend, append or sub")
+    elif not isinstance(rule[edits[0]], str) or not rule[edits[0]]:
+        errors.append(f"{edits[0]} is text")
+    if ("with" in rule) != ("sub" in rule):
+        errors.append("sub and with go together")
+    elif "sub" in rule and not isinstance(rule["with"], str):
+        errors.append("with is text")
+    elif "sub" in rule and isinstance(rule["sub"], str):
+        try:  # as the wrapper applies it; a bad group reference fails even with no match
+            re.compile(rule["sub"], re.MULTILINE).sub(rule["with"], "")
+        except re.error as e:
+            errors.append(f"sub and with do not make a substitution: {e}")
+    return errors
+
+
+def cli_changes(cli):
+    """(changes, errors): an arm's `cli` as [{"name", "rules"}], each change
+    given by name looked up in CHANGES."""
+    if not isinstance(cli, list):
+        return [], ["cli is a list of changes"]
+    changes, errors = [], []
+    for i, c in enumerate(cli):
+        if isinstance(c, str):
+            if c not in CHANGES:
+                errors.append(f"cli {i + 1}: no change named {c}; named: {', '.join(CHANGES)}")
+                continue
+            c = {"name": c, "rules": CHANGES[c]}
+        if not (
+            isinstance(c, dict)
+            and set(c) == {"name", "rules"}
+            and isinstance(c["name"], str)
+            and isinstance(c["rules"], list)
+        ):
+            errors.append(f"cli {i + 1}: a change is a name, or {{name, rules}}")
+            continue
+        for j, r in enumerate(c["rules"]):
+            errors += [f"{c['name']} rule {j + 1}: {e}" for e in rule_errors(r)]
+        changes.append(c)
+    names = [c["name"] for c in changes]
+    errors += [f"two changes named {n}" for n in sorted({n for n in names if names.count(n) > 1})]
+    return changes, errors
 
 
 AGENT_FILES = {
@@ -369,7 +440,7 @@ def install_binaries(arm):
     arm runs it; every other installed version is removed, so nothing in the
     container still carries a skill the arm must not see."""
     version = arm.get("omnigraph") or os.environ["OMNIGRAPH_VERSION"]
-    src = Path(version) if version.startswith("/") else VERSIONS / version
+    src = VERSIONS / version  # the image's releases, and builds the agent class uploads
     if not (src / "omnigraph").is_file():
         sys.exit(
             f"no omnigraph binary at {src}; installed: {sorted(p.name for p in VERSIONS.iterdir())}"
@@ -393,47 +464,21 @@ def install_binaries(arm):
 
 
 def write_wrapper(arm):
-    """/usr/local/bin/omnigraph: the arm's skill source and simulated CLI changes
-    around the arm's binary, as the eval's earlier runs had it."""
-    lib = LIB / "omnigraph"
-    if arm["skill"] == "none":
-        body = REFUSE_SKILL
-    elif arm["skill"] == "builtin":
-        body = ""
-    else:
+    """/usr/local/bin/omnigraph: wrapper.py, with the arm's skill source and the
+    rules of its CLI changes, around the arm's binary."""
+    if arm["skill"] not in ("none", "builtin"):
         shutil.copytree(ARM_SKILL, LIB / "skill", dirs_exist_ok=True)
-        body = f'SKILL="{LIB / "skill"}"\n' + SERVE_SKILL
-    body += (
-        f'LIB="{lib}"\nLIBDIR="{LIB}"\nEXPORT_OLD="{EXPORT_OLD}"\nEXPORT_ABOUT="{EXPORT_ABOUT}"\n'
-    )
-    if arm.get("help"):
-        (LIB / "start-help.txt").write_text(START_HELP)
-        body += HELP_PART
-    if arm.get("schemaguide"):
-        (LIB / "schema-guide.txt").write_text(SCHEMA_GUIDE + "\n")
-        body += (
-            f'HINT_LINE="{HINT.replace("`", chr(92) + "`")}"\n'
-            if arm.get("hint")
-            else "HINT_LINE=\n"
-        )
-        body += SCHEMA_GUIDE_PART
-    if arm.get("exportnote"):
-        (LIB / "export-note.txt").write_text(EXPORT_NOTE + "\n")
-        body += EXPORT_NOTE_PART
-    run = (
-        (
-            f'"{lib}" "$@"; s=$?\n'
-            f'[ $s -eq 0 ] || [ "$1" = skill ] || echo "{HINT.replace("`", chr(92) + "`")}" >&2\n'
-            "exit $s\n"
-        )
-        if arm.get("hint")
-        else f'exec "{lib}" "$@"\n'
-    )
+    conf = {
+        "binary": str(LIB / "omnigraph"),
+        "skill": arm["skill"] if arm["skill"] in ("none", "builtin") else "dir",
+        "skill_dir": str(LIB / "skill"),
+        "rules": [r for c in arm["cli"] for r in c["rules"]],
+    }
+    (LIB / "wrapper.json").write_text(json.dumps(conf, indent=1))
     for name in ("omnigraph", "omnigraph-server"):
-        target = Path("/usr/local/bin") / name
-        target.unlink(missing_ok=True)
+        (Path("/usr/local/bin") / name).unlink(missing_ok=True)
     wrapper = Path("/usr/local/bin/omnigraph")
-    wrapper.write_text("#!/bin/sh\n" + body + run)
+    shutil.copy2(Path(__file__).with_name("wrapper.py"), wrapper)
     wrapper.chmod(0o755)
     if (LIB / "omnigraph-server").is_file():
         Path("/usr/local/bin/omnigraph-server").symlink_to(LIB / "omnigraph-server")
@@ -509,16 +554,21 @@ def prepare():
     if MARK.is_file():
         return
     arm = {**DEFAULT_ARM, **json.loads(os.environ.get("EVAL_ARM") or "{}")}
-    unknown = set(arm) - {"omnigraph", "skill", *OPTIONS}
+    unknown = set(arm) - {"omnigraph", "skill", "cli", *OPTIONS}
     if unknown:
         sys.exit(f"unknown arm options: {sorted(unknown)}")
+    arm["cli"], errors = cli_changes(arm.get("cli", []))
+    if errors:
+        sys.exit("malformed arm cli:\n" + "\n".join(errors))
     arm["omnigraph"] = install_binaries(arm)
     write_wrapper(arm)
     build_workspace()
     keep_start()
     place_agent_files(arm)
     install_skill(arm)
-    MARK.write_text(json.dumps(arm))
+    MARK.write_text(json.dumps(arm, indent=1))
+    Path("/logs/agent").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(MARK, "/logs/agent/arm.json")  # the arm as it ran, rules and all
 
 
 def run_check(check):
@@ -545,6 +595,9 @@ def check():
     """Every check of the task, with the real CLI. reward.json holds Harbor's one
     reward, 1 when every check passes, so Harbor's mean, pass@k and regrade read
     it; details.json holds each check's outcome, score and why it failed."""
+    # The arm's own binary, not the wrapper: its output rules change what the
+    # agent reads, never what a check reads.
+    os.environ["PATH"] = f"{LIB}{os.pathsep}{os.environ.get('PATH', '')}"
     checks = json.loads(Path("/tests/checks.json").read_text())
     errors = [f"check {i + 1}: {e}" for i, c in enumerate(checks) for e in check_errors(c)]
     if errors:
