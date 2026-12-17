@@ -27,6 +27,7 @@ says the arm: `claude-code[v0.18.0,builtin,help,hint]`.
 """
 
 import asyncio
+import hashlib
 import json
 import shlex
 from pathlib import Path
@@ -47,15 +48,22 @@ class OmnigraphClaudeCode(ClaudeCode):
     options_model = OmnigraphOptions
 
     def arm_label(self) -> str:
-        """The arm in a few words: build, skill, then its options and CLI changes."""
+        """The arm in a few words: build, skill, its options, then its CLI
+        changes in the order they apply. An inline change carries a digest of
+        its rules, so two arms with different rules under one name stay apart
+        in Harbor's statistics, which group by this name."""
         arm = self.options.arm
         words = [
             Path(str(arm.get("omnigraph") or "default")).name,
             Path(str(arm.get("skill") or "builtin")).name,
         ]
-        options = [k for k, v in arm.items() if k not in ("omnigraph", "skill", "cli") and v]
-        changes = [c if isinstance(c, str) else c.get("name", "?") for c in arm.get("cli", [])]
-        words += sorted(options + changes)
+        words += sorted(k for k, v in arm.items() if k not in ("omnigraph", "skill", "cli") and v)
+        for c in arm.get("cli", []):
+            if isinstance(c, str):
+                words.append(c)
+            else:
+                rules = json.dumps(c.get("rules"), sort_keys=True).encode()
+                words.append(f"{c.get('name', '?')}~{hashlib.sha256(rules).hexdigest()[:6]}")
         return f"{self.name()}[{','.join(words)}]"
 
     def to_agent_info(self):

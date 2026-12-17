@@ -15,8 +15,10 @@ An arm's `omnigraph` names a build:
 
 The agent class uploads the build into the trial, unless the base image
 already holds that release. Builds are cached in ~/.cache/omnigraph-evals/builds
-(or $OMNIGRAPH_EVALS_CACHE), one directory each, under a lock, so the trials of
-one job fetch a build once.
+(or $OMNIGRAPH_EVALS_CACHE), one directory per digest that is never replaced,
+under a lock. A process resolves each spec once, so every trial of a job runs
+the same build even if a moving tag moves meanwhile, and the name a build is
+installed under carries its digest, which each trial's agent/arm.json records.
 """
 
 import fcntl
@@ -28,6 +30,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import threading
 import urllib.request
 import zipfile
 from contextlib import contextmanager
@@ -43,7 +46,7 @@ def kind(spec):
     """ "dir", "ci" or "release"."""
     if spec.startswith("ci:"):
         return "ci"
-    if "/" in spec or spec.startswith((".", "~")):
+    if "/" in spec or spec.startswith((".", "~")) or Path(spec).is_dir():
         return "dir"
     return "release"
 
@@ -71,7 +74,8 @@ def complete(d, digest):
 
 
 def install(d, members, digest):
-    """Put the binaries from `members` ({name: path}) in `d`, then mark it."""
+    """Put the binaries from `members` ({name: path}) in `d`, then mark it
+    whole. `d` is named by the digest, so it only ever replaces a partial copy."""
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
     for name, path in members.items():
@@ -89,9 +93,9 @@ def fetch_release(tag, arch):
             digest = r.read().decode().split()[0]
     except OSError as e:
         raise ValueError(f"no {REPO} release {tag} for linux-{arch}: {e}") from None
-    with locked(f"{tag}-{arch}") as d:
+    with locked(f"{tag}-{arch}-{digest[:12]}") as d:
         if complete(d, digest):
-            return d
+            return digest, d
         with tempfile.TemporaryDirectory(dir=d.parent) as tmp:
             archive = Path(tmp) / "omnigraph.tar.gz"
             urllib.request.urlretrieve(base + ".tar.gz", archive)
@@ -100,7 +104,7 @@ def fetch_release(tag, arch):
             with tarfile.open(archive) as t:
                 t.extractall(tmp, members=[m for m in t if m.name in BINARIES], filter="data")
             install(d, {n: Path(tmp) / n for n in BINARIES if (Path(tmp) / n).is_file()}, digest)
-        return d
+        return digest, d
 
 
 def gh(*args):
@@ -125,7 +129,7 @@ def fetch_ci(ref, arch):
         )
     artifact = live[0]
     digest = artifact["digest"].removeprefix("sha256:")
-    with locked(f"ci-{sha}") as d:
+    with locked(f"ci-{sha}-{digest[:12]}") as d:
         if complete(d, digest):
             return sha, d
         with tempfile.TemporaryDirectory(dir=d.parent) as tmp:
@@ -154,9 +158,22 @@ def fetch_ci(ref, arch):
         return sha, d
 
 
+_resolved = {}  # (spec, arch): (name, directory), once per process
+_resolving = threading.Lock()
+
+
 def fetch(spec, arch):
     """(name, directory): the build `spec` names, as a directory of binaries on
-    the host, and the name it is installed under in the trial (/opt/omnigraph)."""
+    the host, and the name it is installed under in the trial (/opt/omnigraph),
+    which carries its digest. Resolved once per process: every trial of a job
+    gets the same build."""
+    with _resolving:
+        if (spec, arch) not in _resolved:
+            _resolved[spec, arch] = resolve(spec, arch)
+        return _resolved[spec, arch]
+
+
+def resolve(spec, arch):
     if kind(spec) == "dir":
         d = Path(spec).expanduser()
         if not (d / "omnigraph").is_file():
@@ -165,4 +182,5 @@ def fetch(spec, arch):
     if kind(spec) == "ci":
         sha, d = fetch_ci(spec.removeprefix("ci:"), arch)
         return f"ci-{sha[:12]}", d
-    return spec, fetch_release(spec, arch)
+    digest, d = fetch_release(spec, arch)
+    return f"{spec}-{digest[:12]}", d

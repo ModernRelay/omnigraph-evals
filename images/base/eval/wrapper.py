@@ -19,26 +19,31 @@ with open("/opt/eval/lib/wrapper.json") as f:
 binary, args = conf["binary"], sys.argv[1:]
 
 
-def serve_skill(skill, verb, operands):
-    """`skill show` and `skill export` from an arm's own skill directory."""
+def simulated(args):
+    """(exit status, stdout, stderr) of a skill command the arm answers itself,
+    or None: `skill` refused when the arm has no skill, and `skill show` and
+    `skill export` served from an arm's own skill directory."""
+    if args[:1] != ["skill"] or conf["skill"] == "builtin":
+        return None
+    if conf["skill"] == "none":
+        return 2, "", "error: unrecognized subcommand 'skill'\n"
+    if args[1:2] not in (["show"], ["export"]):
+        return None
+    skill, operands = conf["skill_dir"], [a for a in args[2:] if a[:1] != "-"]
     arg = operands[-1] if operands else ""
-    if verb == "show":
+    if args[1] == "show":
         f = os.path.join(skill, arg or "SKILL.md")
         if os.path.isfile(f):
             with open(f) as fh:
-                sys.stdout.write(fh.read())
-            return 0
+                return 0, fh.read(), ""
         files = sorted(
             os.path.relpath(os.path.join(d, n), skill) for d, _, ns in os.walk(skill) for n in ns
         )
-        sys.stderr.write(f"Error: the skill has no {arg}; its files: {', '.join(files)}\n")
-        return 1
+        return 1, "", f"Error: the skill has no {arg}; its files: {', '.join(files)}\n"
     if not arg:
-        sys.stderr.write("error: export needs a directory\n")
-        return 2
+        return 2, "", "error: export needs a directory\n"
     shutil.copytree(skill, arg, dirs_exist_ok=True)
-    print(f"exported the omnigraph skill to {arg}")
-    return 0
+    return 0, f"exported the omnigraph skill to {arg}\n", ""
 
 
 def edit(text, rule):
@@ -55,33 +60,34 @@ def edit(text, rule):
 
 
 def main():
-    if args[:1] == ["skill"] and conf["skill"] == "none":
-        sys.stderr.write("error: unrecognized subcommand 'skill'\n")
-        return 2
-    if args[:1] == ["skill"] and conf["skill"] == "dir" and args[1:2] in (["show"], ["export"]):
-        return serve_skill(conf["skill_dir"], args[1], [a for a in args[2:] if a[:1] != "-"])
     line = " ".join(args)
     rules = [r for r in conf["rules"] if re.search(r.get("when", {}).get("args", ""), line)]
-    if not rules:
+    answer = simulated(args)
+    if answer is not None:  # held whole, so the rules edit it as they would the binary's
+        held = {"stdout", "stderr"}
+        code, out = answer[0], {"stdout": answer[1], "stderr": answer[2]}
+    elif not rules:
         os.execv(binary, [binary, *args])
-    held = {r["stream"] for r in rules}
-    p = subprocess.run(
-        [binary, *args],
-        stdout=subprocess.PIPE if "stdout" in held else None,
-        stderr=subprocess.PIPE if "stderr" in held else None,
-        check=False,
-    )
-    out = {s: (getattr(p, s) or b"").decode(errors="surrogateescape") for s in held}
+    else:
+        held = {r["stream"] for r in rules}
+        p = subprocess.run(
+            [binary, *args],
+            stdout=subprocess.PIPE if "stdout" in held else None,
+            stderr=subprocess.PIPE if "stderr" in held else None,
+            check=False,
+        )
+        code = p.returncode
+        out = {s: (getattr(p, s) or b"").decode(errors="surrogateescape") for s in held}
     for r in rules:
         want = r.get("when", {}).get("exit")
-        if (want == "ok" and p.returncode) or (want == "fail" and not p.returncode):
+        if (want == "ok" and code) or (want == "fail" and not code):
             continue
         out[r["stream"]] = edit(out[r["stream"]], r)
     for s in ("stdout", "stderr"):
         if s in held:
             getattr(sys, s).buffer.write(out[s].encode(errors="surrogateescape"))
             getattr(sys, s).flush()
-    return p.returncode
+    return code
 
 
 sys.exit(main())

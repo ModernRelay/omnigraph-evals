@@ -69,6 +69,10 @@ tags, and for pull requests labelled `benchmark`, about 55 minutes after the
 push, for 90 days, arm64 only. To test a change before CI builds it, build
 Linux binaries yourself and pass their directory.
 
+A job resolves each build once, so a moving tag such as `edge` stays the same
+build for the whole job, and the name it is installed under carries its
+digest (`edge-2f18e80bf9be`), which `agent/arm.json` records.
+
 ### Simulated CLI changes
 
 A change to what the CLI prints can be tried without a build. A CLI change is
@@ -94,7 +98,11 @@ arm:
 The rules only change text: a change to how a command behaves needs a build.
 A call a rule applies to has the streams its rules edit held back until the
 binary exits, so on those calls the two streams no longer interleave. Each
-trial writes the arm as it ran, rules and all, to `agent/arm.json`.
+trial writes the arm as it ran, rules and all, to `agent/arm.json`. Checks
+run the arm's binary without the rules, so the rules change what the agent
+reads and never what a check reads. An arm's name lists its changes in the
+order they apply, and an inline change carries a digest of its rules
+(`hint-new~677ccb`), so two arms that differ only in their rules stay apart.
 The CLI comparison still runs `v0.17.1` against `v0.18.0`. The help experiment
 uses `v0.18.0` so only the selected arms show a start-here block in `--help`.
 The `v0.18.1` CLI includes that block by default.

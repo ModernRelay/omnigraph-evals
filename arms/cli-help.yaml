@@ -22,7 +22,7 @@ agents:
     import_path: omnigraph_evals.agent:OmnigraphClaudeCode
     model_name: anthropic/claude-opus-5-5
     kwargs: {max_turns: 40, disable_web_search: true,
-             arm: {omnigraph: v0.18.0, skill: builtin, cli: [hint, help, exportnote]}}
+             arm: {omnigraph: v0.18.0, skill: builtin, cli: [exportnote, help, hint]}}
   - name: agents
     import_path: omnigraph_evals.agent:OmnigraphClaudeCode
     model_name: anthropic/claude-opus-5-5
@@ -32,4 +32,4 @@ agents:
     import_path: omnigraph_evals.agent:OmnigraphClaudeCode
     model_name: anthropic/claude-opus-5-5
     kwargs: {max_turns: 40, disable_web_search: true,
-             arm: {omnigraph: v0.18.0, skill: builtin, agents: true, cli: [hint, help, exportnote]}}
+             arm: {omnigraph: v0.18.0, skill: builtin, agents: true, cli: [exportnote, help, hint]}}

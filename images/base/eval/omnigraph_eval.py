@@ -337,13 +337,13 @@ def rule_errors(rule):
         errors.append(f"{edits[0]} is text")
     if ("with" in rule) != ("sub" in rule):
         errors.append("sub and with go together")
+    elif "sub" in rule and not isinstance(rule["with"], str):
+        errors.append("with is text")
     elif "sub" in rule and isinstance(rule["sub"], str):
-        try:
-            re.compile(rule["sub"])
+        try:  # as the wrapper applies it; a bad group reference fails even with no match
+            re.compile(rule["sub"], re.MULTILINE).sub(rule["with"], "")
         except re.error as e:
-            errors.append(f"sub is not a regex: {e}")
-        if not isinstance(rule["with"], str):
-            errors.append("with is text")
+            errors.append(f"sub and with do not make a substitution: {e}")
     return errors
 
 
@@ -595,6 +595,9 @@ def check():
     """Every check of the task, with the real CLI. reward.json holds Harbor's one
     reward, 1 when every check passes, so Harbor's mean, pass@k and regrade read
     it; details.json holds each check's outcome, score and why it failed."""
+    # The arm's own binary, not the wrapper: its output rules change what the
+    # agent reads, never what a check reads.
+    os.environ["PATH"] = f"{LIB}{os.pathsep}{os.environ.get('PATH', '')}"
     checks = json.loads(Path("/tests/checks.json").read_text())
     errors = [f"check {i + 1}: {e}" for i, c in enumerate(checks) for e in check_errors(c)]
     if errors:
