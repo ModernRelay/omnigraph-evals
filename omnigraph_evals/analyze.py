@@ -1019,6 +1019,13 @@ def eval_module():
     return module
 
 
+def check_files():
+    """Every task's checks.json: hand-written suites, and generated ones built here."""
+    return sorted(ROOT.glob("suites/*/*/tests/checks.json")) + sorted(
+        ROOT.glob("generated/*/*/tests/checks.json")
+    )
+
+
 def arm_file_errors():
     """[(job file, error)] for every arm's `cli`, by the rules prepare applies."""
     module = eval_module()
@@ -1036,7 +1043,7 @@ def check_file_errors():
     checks themselves run with (images/base/eval/omnigraph_eval.py)."""
     module = eval_module()
     out = []
-    for f in sorted(ROOT.glob("suites/*/*/tests/checks.json")):
+    for f in check_files():
         checks = json.loads(f.read_text())
         if not checks:
             out.append((f, "no checks"))
@@ -1053,7 +1060,7 @@ def cmd_validate(args):
     bad = check_file_errors()
     for f, e in bad:
         print(f"FAIL {f.relative_to(ROOT)}: {e}")
-    tasks = len(list(ROOT.glob("suites/*/*/tests/checks.json")))
+    tasks = len(check_files())
     print(f"{tasks - len({f for f, _ in bad})}/{tasks} checks.json files are well formed")
     arms = arm_file_errors()
     for f, e in arms:

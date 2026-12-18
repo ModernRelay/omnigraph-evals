@@ -1,0 +1,15 @@
+# The generated use-case suites with the default build and its built-in skill:
+# how far an agent gets answering real questions from a graph. Build them
+# first: `uv run python -m omnigraph_evals.suites build cookbooks` (and bird).
+schema_version: 2
+job_name: use-cases
+n_samples: 3
+n_concurrent_trials: 8
+datasets:
+  - path: generated/cookbooks
+  - path: generated/bird
+agents:
+  - name: default
+    import_path: omnigraph_evals.agent:OmnigraphClaudeCode
+    model_name: anthropic/claude-opus-5-5
+    kwargs: {max_turns: 40, disable_web_search: true, arm: {skill: builtin}}
