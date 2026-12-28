@@ -28,6 +28,7 @@ from datetime import datetime
 from pathlib import Path
 
 import yaml
+from harbor.models.agent.name import AgentName
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "results"
@@ -1120,13 +1121,17 @@ def check_files():
 
 
 def arm_file_errors():
-    """[(job file, error)] for every arm's `cli`, by the rules prepare applies."""
+    """[(job file, error)] for every arm: its `cli`, by the rules prepare applies,
+    and its name, which must not be one of Harbor's own agents: Harbor would check
+    the entry's options as that agent's and refuse `arm`."""
     module = eval_module()
     out = []
     for f in sorted(ROOT.glob("arms/*.yaml")):
         for agent in yaml.safe_load(f.read_text()).get("agents", []):
             arm = (agent.get("kwargs") or {}).get("arm") or {}
             _, errors = module.cli_changes(arm.get("cli", []))
+            if agent.get("name") in {a.value for a in AgentName}:
+                errors = [*errors, "is the name of one of Harbor's own agents"]
             out += [(f, f"{agent.get('name')}: {e}") for e in errors]
     return out
 
@@ -1205,7 +1210,7 @@ def cmd_validate(args):
     for f, e in arms:
         print(f"FAIL {f.relative_to(ROOT)}: {e}")
     jobs = len(list(ROOT.glob("arms/*.yaml")))
-    print(f"{jobs - len({f for f, _ in arms})}/{jobs} job files have well-formed CLI changes")
+    print(f"{jobs - len({f for f, _ in arms})}/{jobs} job files have well-formed arms")
     return 1 if logs or wrong or bad or arms else 0
 
 

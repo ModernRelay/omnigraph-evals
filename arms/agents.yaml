@@ -10,11 +10,11 @@ datasets:
   - path: generated/cookbooks
   - path: generated/bird
 agents:
-  - name: claude-code
+  - name: claude-default
     import_path: omnigraph_evals.agent:OmnigraphClaudeCode
     model_name: anthropic/claude-opus-5-5
     kwargs: {max_turns: 40, disable_web_search: true, arm: {skill: builtin}}
-  - name: codex
+  - name: codex-default
     import_path: omnigraph_evals.agent:OmnigraphCodex
     model_name: openai/gpt-6.2-sol
     kwargs: {reasoning_effort: medium, disable_web_search: true, arm: {skill: builtin}}
