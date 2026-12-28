@@ -406,6 +406,7 @@ SCHEMA_FIRST_CASES = [
     ),
     (["omnigraph --help", "omnigraph skill show", "cat notes/a.md"], None),
     (["omnigraph export --target ./graph.omni > dump.jsonl"], False),
+    (['python3 -c \'run(["omnigraph", "query", "q"])\'', "omnigraph schema show"], False),
 ]
 
 
@@ -543,10 +544,12 @@ def call_outside(call, root):
     return [w for w in words if outside_path(w, root)]
 
 
-SCHEMA_READ = re.compile(r"\bomnigraph\s+schema\s+show\b")
+# A command's words, as a shell line or as the argument list a script runs
+# (`["omnigraph", "query", ...]`).
+SCHEMA_READ = re.compile(r"\bomnigraph[\s'\",]+schema[\s'\",]+show\b")
 
 
-DATA_COMMAND = re.compile(r"\bomnigraph\s+(?:query|mutate|load|export)\b")
+DATA_COMMAND = re.compile(r"\bomnigraph[\s'\",]+(?:query|mutate|load|export)\b")
 
 
 SCHEMA_WRITE = re.compile(
