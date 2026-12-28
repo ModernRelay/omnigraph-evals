@@ -18,7 +18,7 @@ yet made), so a change to Omnigraph is measured before it ships.
 | `generated/<suite>/` | A generated suite (not committed): its tasks, `_image/` with its graphs, `source.json` with what it read |
 | `fixtures/<name>/` | Graphs tasks start from: `schema.pg`, `seed.jsonl` or `seed.py`, optional `project/` files and `agents.toml` |
 | `images/base/` | The image every task builds on: CLI versions, fixtures, and `eval-prepare` / `eval-check` |
-| `omnigraph_evals/agent.py` | Claude Code set up as one arm (`OmnigraphClaudeCode`) |
+| `omnigraph_evals/agent.py` | Claude Code and Codex, each set up as one arm (`OmnigraphClaudeCode`, `OmnigraphCodex`) |
 | `omnigraph_evals/analyze.py` | Transcript rules, clustered statistics, reports, `keep` |
 | `arms/*.yaml` | Harbor job files: the arms of one experiment |
 | `results/` | Kept summaries of the runs that changes cite |
@@ -33,7 +33,11 @@ questions each graph in ModernRelay/omnigraph-cookbooks is built to answer) and
 
 The local `oracle` and `nop` checks need Docker and [uv](https://docs.astral.sh/uv/).
 Claude Code experiments also need `CLAUDE_CODE_OAUTH_TOKEN` or
-`ANTHROPIC_API_KEY` in the environment.
+`ANTHROPIC_API_KEY` in the environment, and Codex ones `OPENAI_API_KEY`, or
+`CODEX_FORCE_AUTH_JSON=1` to use this machine's `codex login`: Harbor copies
+`~/.codex/auth.json` into each trial and deletes it after the run. Log in again
+first if that login is near its expiry, since a trial that refreshes it leaves
+the host's copy stale.
 
 ```bash
 uv sync
@@ -47,7 +51,12 @@ uv run python -m omnigraph_evals.analyze keep jobs/cli-help   # into results/
 
 ## Arms
 
-An arm is an agent entry in a job file. Its `arm` option says what the agent
+An arm is an agent entry in a job file: `omnigraph_evals.agent:OmnigraphClaudeCode`
+or `:OmnigraphCodex`, a model, and an `arm`. The arm means the same for both, and
+the report reads both agents' logs into the same numbers (`arms/agents.yaml` runs
+one arm with each). Two differ by nature: Codex has no turn cap, so only the
+task's timeout stops it, and on a ChatGPT login its cost is the API price of its
+tokens, not what was charged. The `arm` option says what the agent
 works with; `eval-prepare` sets it up inside the trial before the agent starts:
 
 | key | values |
@@ -55,8 +64,8 @@ works with; `eval-prepare` sets it up inside the trial before the agent starts:
 | `omnigraph` | the build: a release tag (default `v0.18.1`), a nightly `edge-…` tag, `ci:<commit>` (CI's Linux build of that commit), or a host directory with Linux `omnigraph` and `omnigraph-server` builds |
 | `skill` | `none` (refused; the binary's copy blanked), `builtin`, or a host directory holding a skill |
 | `cli` | CLI changes simulated as output rules around the binary: names from `CHANGES` (`hint`, `help`, `exportnote`, `schemaguide`), or `{name, rules}` |
-| `agents`, `global` | onboarding's project `AGENTS.md` and global `CLAUDE.md`, cut from the arm's own onboarding guide and filled with the fixture's `agents.toml` |
-| `installed` | the skill installed where Claude Code loads skills |
+| `agents`, `global` | onboarding's project `AGENTS.md` and the agent's global instructions file, cut from the arm's own onboarding guide and filled with the fixture's `agents.toml` |
+| `installed` | the skill installed where the agent loads skills |
 
 The default applies to `oracle`, `nop` and arms that omit `omnigraph`.
 

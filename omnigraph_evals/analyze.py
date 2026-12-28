@@ -4,8 +4,8 @@ Harbor runs the trials and the checks (each task's tests/ write one 0/1
 `reward` and, in details.json, each check's outcome and 0-1 score). This reads
 what it leaves in a job directory: per trial the
 arm (the agent entry's `name` and its `arm` option), the task, the rewards,
-cost, and Claude Code's stream-json transcript (agent/claude-code.txt). From
-the transcript it scores how the agent worked (RULES), what it read of the
+cost, and the agent's own event log (LOGS), read into one list of calls. From
+the calls it scores how the agent worked (RULES), what it read of the
 skill, whether it queried the graph and read its schema first. The report
 compares arms task by task, with 95% intervals clustered by task.
 
@@ -21,8 +21,10 @@ import io
 import json
 import os
 import re
+import shlex
 import sys
 import tomllib
+from datetime import datetime
 from pathlib import Path
 
 import yaml
@@ -31,7 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "results"
 WORK = Path("/app")  # where the agent works inside a trial
 # What an agent may touch besides /app inside its container: the system, its
-# private /tmp, its home, and Harbor's logs (its Claude config). Anything else,
+# private /tmp, its home, and Harbor's logs and agent folder (the agents' config). Anything else,
 # such as the CLI's binary under /opt/eval, is listed as outside.
 SYSTEM_READ = (
     "/usr",
@@ -45,6 +47,7 @@ SYSTEM_READ = (
     "/tmp",
     "/root",
     "/logs",
+    "/installed-agent",
 )
 
 ABSOLUTE = re.compile(r"(?<![\w.$~}-])/[^\s\"'`;&|<>()$=,]+")
@@ -528,15 +531,14 @@ def check_rules(events, fixture):
 PATH_INPUTS = ("file_path", "path", "pattern", "notebook_path")
 
 
-def tool_outside(name, inp, root):
-    """Every path of one tool call that is beyond the run directory and the
-    system: the words of a Bash command, and the path inputs of the file tools
-    (Read, Write, Edit, Grep, Glob)."""
-    if name == "Bash":
-        cmd = NETWORK_URL.sub(" ", inp.get("command", "")).replace("file://", "")
+def call_outside(call, root):
+    """Every path of one call that is beyond the run directory and the system:
+    the words of a shell command, and the path inputs of the file tools."""
+    if call["tool"] == "shell":
+        cmd = NETWORK_URL.sub(" ", call["text"]).replace("file://", "")
         words = ABSOLUTE.findall(cmd) + RELATIVE_UP.findall(cmd)
     else:
-        words = [v for k, v in inp.items() if k in PATH_INPUTS and isinstance(v, str) and v]
+        words = call["paths"]
     return [w for w in words if outside_path(w, root)]
 
 
@@ -579,84 +581,158 @@ def schema_first(commands):
     return None
 
 
-def analyse(transcript, root, fixture=True):
-    """Turn a stream-json transcript into the numbers the report needs."""
-    tool_uses, bash, reads, skill_calls, errors, outside, fetches = 0, [], [], [], 0, [], []
-    events, by_id = [], {}
-    pending = {}
-    result = {}
-    for line in transcript.splitlines():
+def json_lines(log):
+    """The JSON objects of a log, one per line; other lines are the agent's stderr."""
+    for line in log.splitlines():
         try:
             msg = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if not isinstance(msg, dict):
-            continue
+        if isinstance(msg, dict):
+            yield msg
+
+
+def call(tool, text, paths=()):
+    """One tool call, whichever agent made it. `tool` is `shell` (text: the
+    command), `read` or `write` (the file), `skill` (its name) or `other`.
+    `status` is filled in when the call's result arrives."""
+    return {"tool": tool, "text": text, "paths": list(paths), "status": {"ok": True}}
+
+
+CLAUDE_TOOLS = {  # tool name: (kind, the input that says what it did)
+    "Bash": ("shell", "command"),
+    "Read": ("read", "file_path"),
+    "Write": ("write", "file_path"),
+    "Edit": ("write", "file_path"),
+    "MultiEdit": ("write", "file_path"),
+    "Skill": ("skill", "skill"),
+}
+
+
+def claude_code_log(log):
+    """(calls, run) of Claude Code's stream-json."""
+    calls, result = {}, {}
+    for msg in json_lines(log):
         if msg.get("type") == "result":
             result = msg
         message = msg.get("message")
         content = message.get("content") if isinstance(message, dict) else None
-        if not isinstance(content, list):
-            continue
-        for block in content:
+        for block in content if isinstance(content, list) else []:
             if not isinstance(block, dict):
                 continue
             if block.get("type") == "tool_use":
-                tool_uses += 1
-                name, inp = block.get("name"), block.get("input") or {}
-                if name in ("Write", "Edit", "MultiEdit"):
-                    events.append(
-                        {"text": "write:" + inp.get("file_path", ""), "status": {"ok": True}}
-                    )
-                if name == "Bash":
-                    cmd = inp.get("command", "")
-                    bash.append(cmd)
-                    pending[block["id"]] = cmd
-                    by_id[block["id"]] = {"ok": True}
-                    events.extend(command_events(cmd, by_id[block["id"]]))
-                    if re.search(r"\bskill\s+(?:show|export)\b", cmd):
-                        skill_calls.append(cmd)
-                        fetches.extend(skill_fetches(cmd))
-                elif name == "Read":
-                    path = inp.get("file_path", "")
-                    reads.append(path)
-                    events.append({"text": "read:" + path, "status": {"ok": True}})
-                if name == "Skill":
-                    skill_calls.append(f"Skill:{inp.get('skill')}")
-                outside.extend(tool_outside(name, inp, root))
-            elif block.get("type") == "tool_result" and block.get("is_error"):
-                if block.get("tool_use_id") in by_id:
-                    by_id[block["tool_use_id"]]["ok"] = False
-                if "omnigraph" in pending.get(block.get("tool_use_id"), ""):
-                    errors += 1
-    # files of an exported copy that the agent opened with Read
-    skill_reads = sorted(
-        {
-            p[p.index("references/") :] if "references/" in p else "SKILL.md"
-            for p in reads
-            if p.endswith("SKILL.md") or ("references/" in p and p.endswith(".md"))
-        }
-    )
-    return {
+                inp = block.get("input") or {}
+                kind, key = CLAUDE_TOOLS.get(block.get("name"), ("other", None))
+                paths = [v for k, v in inp.items() if k in PATH_INPUTS and isinstance(v, str) and v]
+                calls[block["id"]] = call(kind, inp.get(key) or "", paths)
+            elif block.get("is_error") and block.get("tool_use_id") in calls:
+                calls[block["tool_use_id"]]["status"]["ok"] = False
+    return list(calls.values()), {
         "turns": result.get("num_turns"),
         "cost_usd": result.get("total_cost_usd"),
         "duration_s": round((result.get("duration_ms") or 0) / 1000, 1),
         "agent_error": result.get("is_error"),
         # the agent stopped at --max-turns: a run error, not a finished attempt
         "max_turns_hit": result.get("subtype") == "error_max_turns",
+        "final": result.get("result") or "",
+    }
+
+
+def unwrapped(command):
+    """The command inside `/bin/bash -lc '...'`, as Codex logs a shell call."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return command
+    return words[2] if len(words) == 3 and words[1] in ("-c", "-lc") else command
+
+
+def codex_log(log):
+    """(calls, run) of `codex exec --json`. Its `tool_call` items only wrap the
+    commands and file changes they ran, which are items of their own. It logs
+    no turns, time or cost: `trial_record` takes those from Harbor."""
+    calls, failed, final = {}, None, ""
+    for msg in json_lines(log):
+        if msg.get("type") in ("turn.completed", "turn.failed"):
+            failed = msg["type"] == "turn.failed"
+        item = msg.get("item") or {}
+        key, kind = item.get("id"), item.get("type")
+        if kind == "agent_message":
+            final = item.get("text") or ""
+        elif kind == "command_execution":
+            calls[key] = call("shell", unwrapped(item.get("command") or ""))
+            calls[key]["status"]["ok"] = item.get("exit_code") in (0, None)
+        elif kind == "file_change":
+            for c in item.get("changes") or []:
+                calls[key, c["path"]] = call("write", c["path"], [c["path"]])
+        elif kind in ("mcp_tool_call", "web_search"):
+            calls[key] = call("other", "")
+    return list(calls.values()), {
+        "turns": None,
+        "cost_usd": None,
+        "duration_s": None,
+        "agent_error": failed,
+        "max_turns_hit": False,
+        "final": final,
+    }
+
+
+LOGS = {"claude-code.txt": claude_code_log, "codex.txt": codex_log}
+
+
+SKILL_FILE = re.compile(r"[^\s\"'`;&|<>()=,]*(?:SKILL\.md|references/[\w-]+\.md)")
+
+
+def skill_files(calls):
+    """The files of an installed or exported skill the agent opened, with a
+    file tool or in a shell command; `omnigraph skill` prints the binary's own."""
+    paths = [c["text"] for c in calls if c["tool"] == "read"]
+    for c in calls:
+        if c["tool"] == "shell":
+            for seg in split_commands(c["text"]):
+                if "omnigraph skill" not in seg:
+                    paths += SKILL_FILE.findall(seg)
+    return sorted(
+        {
+            p[p.index("references/") :] if "references/" in p else "SKILL.md"
+            for p in paths
+            if p.endswith("SKILL.md") or ("references/" in p and p.endswith(".md"))
+        }
+    )
+
+
+def analyse(calls, root, fixture=True):
+    """Turn an agent's calls into the numbers the report needs."""
+    events, skill_calls = [], []
+    for c in calls:
+        if c["tool"] == "shell":
+            events.extend(command_events(c["text"], c["status"]))
+            if re.search(r"\bskill\s+(?:show|export)\b", c["text"]):
+                skill_calls.append(c["text"])
+        elif c["tool"] in ("read", "write"):
+            events.append({"text": f"{c['tool']}:{c['text']}", "status": {"ok": True}})
+        elif c["tool"] == "skill":
+            skill_calls.append(f"Skill:{c['text']}")
+    shell = [c["text"] for c in calls if c["tool"] == "shell"]
+    guide_read, guide_first = schema_guide(events)
+    return {
         "rules": check_rules(events, fixture),
-        "network": [c for c in bash if NETWORK.search(c)],
-        "tool_uses": tool_uses,
-        "omnigraph_errors": errors,
-        "queried_graph": any(DATA_COMMAND.search(c) for c in bash),
-        "schema_first": schema_first(bash),
-        "schema_guide_read": schema_guide(events)[0],
-        "schema_guide_first": schema_guide(events)[1],
-        "skill_reads": skill_reads,
-        "skill_fetches": [list(f) for f in fetches],
+        "network": [c for c in shell if NETWORK.search(c)],
+        "tool_uses": len(calls),
+        "omnigraph_errors": sum(
+            c["tool"] == "shell" and not c["status"]["ok"] and "omnigraph" in c["text"]
+            for c in calls
+        ),
+        "queried_graph": any(DATA_COMMAND.search(c) for c in shell),
+        "schema_first": schema_first(shell),
+        "schema_guide_read": guide_read,
+        "schema_guide_first": guide_first,
+        "skill_reads": skill_files(calls),
+        "skill_fetches": [
+            list(f) for c in shell if re.search(r"\bskill\s+show\b", c) for f in skill_fetches(c)
+        ],
         "skill_calls": skill_calls,
-        "outside_paths": sorted(set(outside)),
-        "final": (result.get("result") or "")[-300:],
+        "outside_paths": sorted({w for c in calls for w in call_outside(c, root)}),
     }
 
 
@@ -909,6 +985,18 @@ def task_fixture(task_path):
     return tomllib.loads(toml.read_text()).get("metadata", {}).get("fixture", "none")
 
 
+def harbor_run(trial):
+    """Turns and seconds from Harbor's trajectory: the model's steps (Claude
+    Code's `num_turns`), and the time from the instruction to the last one."""
+    file = trial / "agent" / "trajectory.json"
+    steps = json.loads(file.read_text()).get("steps", []) if file.is_file() else []
+    times = [datetime.fromisoformat(s["timestamp"]) for s in steps if s.get("timestamp")]
+    return {
+        "turns": sum(s.get("source") == "agent" for s in steps) or None,
+        "duration_s": round((max(times) - min(times)).total_seconds(), 1) if times else None,
+    }
+
+
 def trial_record(trial):
     """One Harbor trial as the record the report reads."""
     result = json.loads((trial / "result.json").read_text())
@@ -917,10 +1005,15 @@ def trial_record(trial):
     kwargs = agent.get("kwargs") or {}
     rewards = (result.get("verifier_result") or {}).get("rewards") or {}
     exception = (result.get("exception_info") or {}).get("exception_type") or ""
-    transcript_file = trial / "agent" / "claude-code.txt"
-    transcript = transcript_file.read_text(errors="replace") if transcript_file.is_file() else ""
+    logs = [(trial / "agent" / name, read) for name, read in LOGS.items()]
+    log, read = next(((f, r) for f, r in logs if f.is_file()), (None, claude_code_log))
+    calls, run = read(log.read_text(errors="replace") if log else "")
+    for key, value in harbor_run(trial).items():  # where the agent's log lacks it
+        if run[key] is None:
+            run[key] = value
+    run["final"] = run["final"][-300:]
     task_path = (config.get("task") or {}).get("path") or ""
-    stats = analyse(transcript, WORK, fixture=task_fixture(task_path) != "none")
+    stats = {**run, **analyse(calls, WORK, fixture=task_fixture(task_path) != "none")}
     details_file = trial / "verifier" / "details.json"
     details = json.loads(details_file.read_text()) if details_file.is_file() else []
     details = [d for d in details if isinstance(d, dict)]
@@ -1052,7 +1145,53 @@ def check_file_errors():
     return out
 
 
+# One session in each agent's own log format: a command that works, one that
+# fails, and a file written.
+LOG_CASES = {
+    "claude-code.txt": """
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Bash","input":{"command":"cat 'a b.txt'; ls"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"x"}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"b","name":"Bash","input":{"command":"omnigraph query"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b","is_error":true,"content":"x"}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"c","name":"Write","input":{"file_path":"/app/q.gq"}}]}}
+{"type":"result","num_turns":4,"is_error":false,"result":"done"}
+""",
+    "codex.txt": r"""
+a line of stderr
+{"type":"item.completed","item":{"id":"0","type":"error","message":"a warning"}}
+{"type":"item.started","item":{"id":"1","type":"tool_call","tool":"exec"}}
+{"type":"item.started","item":{"id":"2","type":"command_execution","command":"/bin/bash -lc \"cat 'a b.txt'; ls\"","exit_code":null}}
+{"type":"item.completed","item":{"id":"2","type":"command_execution","command":"/bin/bash -lc \"cat 'a b.txt'; ls\"","exit_code":0}}
+{"type":"item.completed","item":{"id":"1","type":"tool_call","tool":"exec"}}
+{"type":"item.completed","item":{"id":"3","type":"command_execution","command":"/bin/bash -lc 'omnigraph query'","exit_code":1}}
+{"type":"item.completed","item":{"id":"4","type":"file_change","changes":[{"path":"/app/q.gq","kind":"add"}]}}
+{"type":"item.completed","item":{"id":"5","type":"agent_message","text":"done"}}
+{"type":"turn.completed","usage":{}}
+""",
+}
+LOG_CALLS = [
+    ("shell", "cat 'a b.txt'; ls", True),
+    ("shell", "omnigraph query", False),
+    ("write", "/app/q.gq", True),
+]
+
+
+def log_case_errors():
+    """[(log, what it read)] for each agent's log that is not read as LOG_CALLS."""
+    out = []
+    for name, read in LOGS.items():
+        calls, run = read(LOG_CASES[name])
+        got = [(c["tool"], c["text"], c["status"]["ok"]) for c in calls]
+        if got != LOG_CALLS or run["final"] != "done" or run["agent_error"] is not False:
+            out.append((name, (got, run)))
+    return out
+
+
 def cmd_validate(args):
+    logs = log_case_errors()
+    for name, got in logs:
+        print(f"FAIL log case {name}: read as {got}")
+    print(f"{len(LOGS) - len(logs)}/{len(LOGS)} agent logs are read right")
     wrong = check_rule_cases()
     for n, rule, want, got in wrong:
         print(f"FAIL rule case {n}: {rule} should be {want}, is {got}")
@@ -1067,7 +1206,7 @@ def cmd_validate(args):
         print(f"FAIL {f.relative_to(ROOT)}: {e}")
     jobs = len(list(ROOT.glob("arms/*.yaml")))
     print(f"{jobs - len({f for f, _ in arms})}/{jobs} job files have well-formed CLI changes")
-    return 1 if wrong or bad or arms else 0
+    return 1 if logs or wrong or bad or arms else 0
 
 
 def main():
