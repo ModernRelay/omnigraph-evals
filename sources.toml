@@ -1,0 +1,23 @@
+# Where each generated suite comes from. A table is a suite: `source` names
+# its module in omnigraph_evals/suites, and the rest is what that module
+# reads, pinned. `uv run python -m omnigraph_evals.suites build <suite>`
+# writes generated/<suite>/ and builds its image.
+
+[cookbooks]
+source = "cookbooks"
+repo = "https://github.com/ModernRelay/omnigraph-cookbooks"
+ref = "848892d266bd717026801710946165078473c1b8"
+
+[bird]
+source = "bird"
+dbs = ["superhero", "student_club", "toxicology", "california_schools", "thrombosis_prediction", "formula_1"]
+per_db = 10
+
+[bird.questions]
+url = "https://huggingface.co/datasets/birdsql/bird_sql_dev_20251106/resolve/3c11fb193e5439b338e23677fa0aae11e8b85db9/data/dev_20251106-00000-of-00001.json"
+sha256 = "ffd8018378ddb1a8794753e0a31cfc81862ff7318a5184c22f3dc4ce03a03feb"
+
+[bird.databases]
+url = "https://drive.usercontent.google.com/download?id=13VLWIwpw5E3d5DUkMvzw7hvHE67a4XkG&export=download&confirm=t"
+sha256 = "aeb211c0e39010bbdae3838bb5e8bd27dc446ed77495b1709f85ccc9bf67f2be"
+inside = "minidev/MINIDEV/dev_databases"

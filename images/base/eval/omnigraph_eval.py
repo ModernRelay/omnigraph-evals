@@ -12,6 +12,7 @@ A check reads an `actual` result, compares it with what to `expect` by a
   actual    {"gq": "query q() {...}", "params": {...}}  a query on the graph as the agent left it
             {"query": "name", "file": "queries.gq", "params": {...}}  a query the agent wrote
             {"answer": "answer.txt"}  the agent's answer, one row per line
+            {"answer": "answer.json"}  the agent's answer, a JSON list of rows
             {"sh": "..."}  a command's exit status, with no expect or match
   expect    {"rows": [[...], ...]}  the right rows, written in the task
             {"gq": "...", "params": {...}}  the right rows, read from the graph as the
@@ -23,12 +24,15 @@ A check reads an `actual` result, compares it with what to `expect` by a
             long answer while the reward stays the all-or-nothing pass@k needs.
 
 A row matches when it holds every expected value; extra columns are allowed.
-An answer line matches when it reads as the expected row's values joined by
-spaces, ignoring case, spacing, a % sign and repeated lines. A gq source takes `"graph":
-"start"` or `"final"` to read the other graph than its default.
+Numbers match within a relative 1e-6, and a number written as text matches the
+number. An answer line matches when it reads as the expected row's values joined by
+spaces, ignoring case, spacing, a % sign and repeated lines. A JSON answer row is a
+list of values (an object gives its values, a lone value is a row of one). A gq
+source takes `"graph": "start"` or `"final"` to read the other graph than its default.
 """
 
 import json
+import math
 import os
 import re
 import shlex
@@ -74,14 +78,42 @@ def norm(value):
     return value
 
 
+def number(value):
+    """A value as a number, or None: an int or float, or text that reads as one."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int | float):
+        return value
+    if isinstance(value, str):
+        try:
+            return float(value)
+        except ValueError:
+            return None
+    return None
+
+
+def same(want, got):
+    """Whether two values are the same answer: equal, or numbers within a
+    relative 1e-6 of each other (an aggregate's last digits differ by engine)."""
+    a, b = number(want), number(got)
+    if (
+        a is not None
+        and b is not None
+        and (isinstance(want, int | float) or isinstance(got, int | float))
+    ):
+        return math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-9)
+    return json.dumps(norm(want), sort_keys=True) == json.dumps(norm(got), sort_keys=True)
+
+
 def contains(row, values):
-    """Whether a result row holds every expected value; extra columns are allowed."""
-    pool = [json.dumps(norm(v), sort_keys=True) for v in row]
+    """Whether a result row holds every expected value, each in a column of its
+    own; extra columns are allowed."""
+    pool = list(row)
     for v in values:
-        key = json.dumps(norm(v), sort_keys=True)
-        if key not in pool:
+        hit = next((i for i, g in enumerate(pool) if same(v, g)), None)
+        if hit is None:
             return False
-        pool.remove(key)
+        del pool[hit]
     return True
 
 
@@ -191,6 +223,8 @@ def read_rows(source, default_graph):
         f = WORK / source["answer"]
         if not f.is_file():
             raise CheckFailed(f"{source['answer']} was not written")
+        if f.suffix == ".json":
+            return json_rows(f)
         lines = dict.fromkeys(text(line) for line in f.read_text(errors="replace").splitlines())
         return [[line] for line in lines if line]  # a repeated line counts once
     if "query" in source:
@@ -215,6 +249,20 @@ def read_rows(source, default_graph):
         raise CheckFailed(f"unparseable output: {r.stdout[:200]}") from None
     columns = result.get("columns", [])
     return [[row.get(c) for c in columns if c in row] for row in result.get("rows", [])]
+
+
+def json_rows(f):
+    """The rows of a JSON answer: a list whose items are rows (lists), objects
+    (their values, in order) or lone values (a row of one)."""
+    try:
+        data = json.loads(f.read_text(errors="replace"))
+    except json.JSONDecodeError as e:
+        raise CheckFailed(f"{f.name} is not JSON: {e}") from None
+    if not isinstance(data, list):
+        raise CheckFailed(f"{f.name} holds a {type(data).__name__}, not a list of rows")
+    return [
+        list(r.values()) if isinstance(r, dict) else r if isinstance(r, list) else [r] for r in data
+    ]
 
 
 def shown(rows):
@@ -496,7 +544,14 @@ def build_workspace():
             seed = Path("/opt/eval/seed.jsonl")
             seed.write_text(sh(f"python3 -I {f / 'seed.py'}", cwd="/").stdout)
         sh(f"omnigraph init --schema {f / 'schema.pg'} ./graph.omni", env)
-        sh(f"omnigraph load --data {seed} --mode overwrite --target ./graph.omni", env)
+        # A seed may be larger than the CLI's default input limits (32 MiB each).
+        limit = max(2 * seed.stat().st_size, 1 << 25)
+        sh(
+            f"omnigraph load --data {seed} --mode overwrite --set load_source_max_bytes={limit} "
+            f"--set write_max_bytes={limit} --target ./graph.omni",
+            env,
+        )
+        sh("omnigraph index build --target ./graph.omni", env)  # a load builds none
         if (f / "project").is_dir():
             shutil.copytree(f / "project", WORK, dirs_exist_ok=True)
     if (TASK / "files").is_dir():
@@ -584,7 +639,7 @@ def run_check(check):
         want = expect["rows"] if "rows" in expect else read_rows(expect, "start")
     except CheckFailed as e:
         return False, 0.0, str(e)
-    if "answer" in actual:
+    if "answer" in actual and not actual["answer"].endswith(".json"):
         want = [[text(" ".join(str(norm(v)) for v in row))] for row in want]
     s = score(want, got, check.get("match", "set"))
     ok = s >= check.get("at_least", 1)

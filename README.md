@@ -13,6 +13,9 @@ yet made), so a change to Omnigraph is measured before it ships.
 | Path | What it holds |
 |---|---|
 | `suites/<suite>/<task>/` | Harbor tasks: `instruction.md`, `environment/Dockerfile`, `tests/` (checks), `solution/solve.sh` |
+| `sources.toml` | Where each generated suite comes from, pinned: a repository commit, or downloads by sha256 |
+| `omnigraph_evals/suites/` | The importers that turn a source into a generated suite |
+| `generated/<suite>/` | A generated suite (not committed): its tasks, `_image/` with its graphs, `source.json` with what it read |
 | `fixtures/<name>/` | Graphs tasks start from: `schema.pg`, `seed.jsonl` or `seed.py`, optional `project/` files and `agents.toml` |
 | `images/base/` | The image every task builds on: CLI versions, fixtures, and `eval-prepare` / `eval-check` |
 | `omnigraph_evals/agent.py` | Claude Code set up as one arm (`OmnigraphClaudeCode`) |
@@ -22,7 +25,9 @@ yet made), so a change to Omnigraph is measured before it ships.
 
 Suites so far: `skill` (40 tasks: reads, writes, loads, schemas, branches,
 history, search, a served cluster, and plain questions on a graph whose names
-the questions do not use).
+the questions do not use). Generated from `sources.toml`: `cookbooks` (the
+questions each graph in ModernRelay/omnigraph-cookbooks is built to answer) and
+`bird` (BIRD's text-to-SQL questions, on its SQLite databases loaded as graphs).
 
 ## Run
 
@@ -110,6 +115,39 @@ The `v0.18.1` CLI includes that block by default.
 Arms of one job run in the same rounds, so they share the time, API load and
 machine: compare arms within a job.
 
+## Generated suites
+
+A use case or a public benchmark becomes a suite through an importer, not by
+hand: `uv run python -m omnigraph_evals.suites build <suite>` reads the
+suite's table in `sources.toml`, writes `generated/<suite>/`, and builds its
+image `omnigraph-evals-<suite>` on the base image (rebuild it after the base).
+Each importer returns the same two things, so every generated task has the
+shape of a hand-written one and runs through the same `eval-prepare` and
+`eval-check`:
+
+- **fixtures**, graphs: a schema and a seed. The cookbooks' come as they are;
+  `suites/sqlite_graph.py` turns a SQLite database into one, a node type per
+  table, a property per column (described by its source column), an edge per
+  declared foreign key, and reads every row and edge back before a task uses it.
+- **cases**, questions about one fixture: the instruction, how to write the
+  answer (`answer.json`, a list of rows), the checks and a reference solution.
+  A cookbook question's expected rows are its stored query's, run on the graph
+  the task gave; a BIRD question's are its gold SQL's, run on the database and
+  kept once each, as BIRD's evaluation compares sets.
+
+The agent answers by any means the graph allows; the checks compare values, not
+how they were found. To add a source, add a module beside `cookbooks.py` with a
+`load(config)` returning `(meta, fixtures, cases)`, and a table in
+`sources.toml`; a new subset of a source is a new table with the same `source`.
+Run `oracle` and `nop` on it as on a hand-written suite:
+
+```bash
+uv run python -m omnigraph_evals.suites build bird
+uv run harbor run -p generated/bird -a oracle -n 8
+uv run harbor run -p generated/bird -a nop -n 8
+uv run harbor run -c arms/use-cases.yaml
+```
+
 ## Reading a report
 
 Every mean has a 95% interval clustered by task, arms are compared as paired
@@ -135,14 +173,15 @@ Each check reads an `actual` result and compares it with what to `expect` by a
 
 | part | choices |
 |---|---|
-| `actual` | `gq`: a query on the graph as the agent left it; `query` + `file`: a query the agent wrote; `answer`: the agent's answer file, one row per line; `sh`: a command's exit status (no `expect` or `match`) |
+| `actual` | `gq`: a query on the graph as the agent left it; `query` + `file`: a query the agent wrote; `answer`: the agent's answer file, one row per line, or a JSON list of rows when it ends `.json`; `sh`: a command's exit status (no `expect` or `match`) |
 | `expect` | `rows`: the right rows, written in the task; `gq`: a reference query on the graph as the task gave it, before the agent ran, so a question about a large graph needs no hand-copied answer and stays right when the fixture changes |
 | `match` | `set` (default), `ordered`, or `contains` (at least these rows); `at_least` sets the score that passes (default 1) |
 
 The score is F1 over rows (recall for `contains`), so a long or ranked answer
 gets partial credit in the report while the reward stays 0 or 1, which pass@k
-needs. An answer line matches a row when it reads as the row's values joined by
-spaces, ignoring case, spacing and a % sign. The full rules are in the header
+needs. Numbers match within a relative 1e-6, and a number written as text
+matches the number. An answer line matches a row when it reads as the row's
+values joined by spaces, ignoring case, spacing and a % sign. The full rules are in the header
 of `images/base/eval/omnigraph_eval.py`, and `analyze validate` checks every
 `checks.json` against them. `ops-client-team` is the example of a reference
 query. Every reference solution must pass and no check may pass on an untouched
