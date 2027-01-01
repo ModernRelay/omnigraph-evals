@@ -49,7 +49,6 @@ LIB = Path("/opt/eval/lib")  # the arm's own binaries
 FIXTURES = Path("/opt/eval/fixtures")
 TASK = Path("/opt/task")  # the task's setup.sh and files/
 WORK = Path("/app")  # where Harbor runs the agent
-CONFIG = Path("/logs/agent/sessions")  # Harbor's CLAUDE_CONFIG_DIR for Claude Code
 MARK = Path("/opt/eval/prepared.json")
 START = Path("/opt/eval/start")  # the task's graphs before the agent ran, for `expect`
 ARM_SKILL = Path("/opt/eval/arm-skill")  # an arm's skill directory, uploaded by the agent class
@@ -567,6 +566,12 @@ def keep_start():
         shutil.copytree(g, START / g.name, symlinks=True)
 
 
+def agent_home(what):
+    """Where the trial's agent reads its `global` instructions file or its
+    `skills`, as its class in omnigraph_evals/agent.py says."""
+    return Path(json.loads(os.environ["EVAL_HOME"])[what]).expanduser()
+
+
 def place_agent_files(arm):
     """Register the graph as a named target and write onboarding's agent files,
     cut from the arm's own onboarding guide."""
@@ -591,18 +596,15 @@ def place_agent_files(arm):
         (WORK / "AGENTS.md").write_text(agent_file(onboarding, "agents", values))
         (WORK / "CLAUDE.md").write_text("@AGENTS.md\n")
     if arm.get("global"):
-        CONFIG.mkdir(parents=True, exist_ok=True)
-        (CONFIG / "CLAUDE.md").write_text(agent_file(onboarding, "global", values))
+        file = agent_home("global")
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(agent_file(onboarding, "global", values))
 
 
 def install_skill(arm):
-    """The skill where Claude Code loads skills; Harbor's agent copies
-    ~/.claude/skills into its config folder before the agent starts."""
+    """The skill where the agent loads skills."""
     if arm.get("installed"):
-        sh(
-            f"omnigraph skill export {Path.home() / '.claude' / 'skills' / 'omnigraph'} --force",
-            cwd="/",
-        )
+        sh(f"omnigraph skill export {agent_home('skills') / 'omnigraph'} --force", cwd="/")
 
 
 def prepare():

@@ -26,7 +26,8 @@ layout, how to run, what arms and reports mean.
   into `results/` and adds a row to `results/README.md`. Transcripts stay in
   `jobs/`, which is not tracked.
 - **No credentials in files.** Tokens come from the environment
-  (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`).
+  (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) or, for
+  Codex, the host's `codex login`.
 
 ## Commands
 

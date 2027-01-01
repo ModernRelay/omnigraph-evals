@@ -1,4 +1,4 @@
-"""Claude Code, set up as one arm of an Omnigraph eval.
+"""The coding agents, each set up as one arm of an Omnigraph eval.
 
 An arm says which Omnigraph CLI the agent runs and what it knows about it.
 It is the `arm` keyword of an agent entry in a job file:
@@ -18,7 +18,11 @@ It is the `arm` keyword of an agent entry in a job file:
 - `cli`: CLI changes simulated as output rules around the binary, each a name
   from CHANGES in images/base/eval/omnigraph_eval.py or `{name, rules}`.
 - `agents`, `global`: onboarding's project and global agent files, cut from the
-  arm's own onboarding guide; `installed`: the skill installed for Claude Code.
+  arm's own onboarding guide; `installed`: the skill installed where the agent
+  loads skills.
+
+The arm means the same for every agent: OmnigraphArm holds it, over one of
+Harbor's own agents, and an agent adds only where it reads its files (`HOME`).
 
 The container's `eval-prepare` does the work (images/base/eval), in
 `configure()`, which Harbor runs on every trial; `install()` is skipped with
@@ -31,8 +35,10 @@ import hashlib
 import json
 import shlex
 from pathlib import Path
+from typing import ClassVar
 
 from harbor.agents.installed.claude_code import ClaudeCode, ClaudeCodeOptions
+from harbor.agents.installed.codex import Codex, CodexOptions
 from pydantic import Field
 
 from omnigraph_evals import builds
@@ -40,12 +46,15 @@ from omnigraph_evals import builds
 ARCH = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "x86_64"}
 
 
-class OmnigraphOptions(ClaudeCodeOptions):
-    arm: dict = Field(default_factory=dict, description="The arm: see this module's docstring.")
+def arm_field():
+    return Field(default_factory=dict, description="The arm: see this module's docstring.")
 
 
-class OmnigraphClaudeCode(ClaudeCode):
-    options_model = OmnigraphOptions
+class OmnigraphArm:
+    """The arm, mixed in before one of Harbor's installed agents."""
+
+    # Where the agent reads its global instructions file and its skills.
+    HOME: ClassVar[dict[str, str]]
 
     def arm_label(self) -> str:
         """The arm in a few words: build, skill, its options, then its CLI
@@ -93,5 +102,29 @@ class OmnigraphClaudeCode(ClaudeCode):
         if arm.get("omnigraph"):
             arm["omnigraph"] = await self.build(environment, str(arm["omnigraph"]))
         await self.exec_as_root(
-            environment, command=f"EVAL_ARM={shlex.quote(json.dumps(arm))} eval-prepare"
+            environment,
+            command=f"EVAL_ARM={shlex.quote(json.dumps(arm))} "
+            f"EVAL_HOME={shlex.quote(json.dumps(self.HOME))} eval-prepare",
         )
+
+
+class OmnigraphClaudeCodeOptions(ClaudeCodeOptions):
+    arm: dict = arm_field()
+
+
+class OmnigraphClaudeCode(OmnigraphArm, ClaudeCode):
+    options_model = OmnigraphClaudeCodeOptions
+    # Harbor's CLAUDE_CONFIG_DIR; it copies ~/.claude/skills there before a run.
+    HOME: ClassVar = {"global": "/logs/agent/sessions/CLAUDE.md", "skills": "~/.claude/skills"}
+
+
+class OmnigraphCodexOptions(CodexOptions):
+    arm: dict = arm_field()
+
+
+class OmnigraphCodex(OmnigraphArm, Codex):
+    options_model = OmnigraphCodexOptions
+    HOME: ClassVar = {
+        "global": (Codex._REMOTE_CODEX_HOME / "AGENTS.md").as_posix(),
+        "skills": "~/.agents/skills",
+    }

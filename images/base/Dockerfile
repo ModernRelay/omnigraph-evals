@@ -32,6 +32,16 @@ RUN set -eu; arch="$(uname -m | sed 's/aarch64/arm64/')"; \
     done
 ENV OMNIGRAPH_VERSION=$DEFAULT_VERSION
 
+# Codex, pinned as Claude Code is. After the CLI builds, so a bump keeps their layer.
+ARG CODEX_VERSION=0.180.0
+RUN npm install -g "@openai/codex@$CODEX_VERSION" \
+ && npm cache clean --force \
+ && codex --version | grep -qF "$CODEX_VERSION"
+
+# Agents type `python` for a one-line script; without it Codex lost a call in a third
+# of its trials to "command not found".
+RUN ln -s python3 /usr/bin/python
+
 COPY fixtures /opt/eval/fixtures
 COPY images/base/eval/omnigraph_eval.py images/base/eval/wrapper.py /opt/eval/
 RUN printf '#!/bin/sh\nexec python3 /opt/eval/omnigraph_eval.py prepare\n' > /usr/local/bin/eval-prepare \
